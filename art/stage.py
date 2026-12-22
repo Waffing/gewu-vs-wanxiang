@@ -24,9 +24,12 @@ def cloud(w, h, seed, n=16):
 
 
 def hills(w, h, layers, seed):
-    im = Image.new('RGBA', (w, h)); a = np.array(im); X = np.arange(w); Y = np.arange(h)[:, None]; r = random.Random(seed)
-    for y, amp, c, c2 in layers:
-        p = r.uniform(0, 6); top = y + amp * np.sin(X / 71 + p) + amp * .5 * np.sin(X / 29 + p * 2) + amp * .16 * np.sin(X / 9 + p); dd = Y - top; on = dd > 0; a[on] = (*c2, 255); a[(dd > 0) & (dd < 7) & (dd / 9 < BY[Y % 4, X % 4])] = (*c, 255); a[(dd > 0) & (dd < 2)] = (*c, 255)
+    """Rolling ridges that repeat without a seam after w pixels."""
+    im = Image.new('RGBA', (w, h)); a = np.array(im); X = np.arange(w) / w * 2 * math.pi; Y = np.arange(h)[:, None]; r = random.Random(seed)
+    for y, amp, k, c, c2, tr in layers:
+        p = [r.uniform(0, 6) for _ in range(4)]; top = y + amp * np.sin(X * k + p[0]) + amp * .5 * np.sin(X * (k * 2 + 1) + p[1]) + amp * .16 * np.sin(X * (k * 7 + 2) + p[2])
+        if tr: top = top - np.maximum(0, np.sin(X * k * 21 + p[3]) * 4 + np.sin(X * k * 34 + p[1]) * 3)
+        dd = Y - top; on = dd > 0; a[on] = (*c2, 255); a[(dd > 0) & (dd < 9) & (dd / 11 < BY[np.arange(h)[:, None] % 4, np.arange(w) % 4])] = (*c, 255); a[(dd > 0) & (dd < 2)] = (*c, 255)
     return Image.fromarray(a)
 
 
@@ -84,14 +87,86 @@ def rail(w=128, h=44):
     d.rectangle((0, 0, 17, 43), fill=B); d.rectangle((0, 0, 17, 5), fill=H); d.line((17, 0, 17, 43), fill=D); d.line((16, 6, 16, 43), fill=S); d.line((0, 6, 17, 6), fill=S); d.rectangle((4, 13, 13, 30), outline=S); d.line((4, 30, 13, 30), fill=H); return im
 
 
-def floor(w=1100, h=96):
-    im = dith(Image.new('RGBA', (w, h)), [(222, 204, 172), (202, 180, 150), (172, 148, 132), (138, 116, 114)], 0, h); d = ImageDraw.Draw(im); r = random.Random(3); ys = [0, 7, 17, 31, 50, 74, 104]; cx = w / 2
+def floor(w=256, h=150):
+    """Paving seen from above; it repeats sideways, the game adds the perspective."""
+    im = dith(Image.new('RGBA', (w, h)), [(226, 208, 176), (206, 184, 154), (178, 154, 136), (146, 124, 118), (112, 94, 100)], 0, h); d = ImageDraw.Draw(im); r = random.Random(3); ys = [0, 6, 14, 25, 39, 57, 80, 110, 150]
     for j, (a, b) in enumerate(zip(ys, ys[1:])):
-        for i in range(-24, 25):
-            f = lambda y, k: cx + k * (30 + y * .62); k0 = i + (j % 2) * .5; q = r.random()
-            if q < .2: d.polygon([(f(a, k0), a), (f(a, k0 + 1), a), (f(b, k0 + 1), b), (f(b, k0), b)], fill=[(214, 192, 160, 255), (188, 164, 142, 255)][q < .1] if j < 3 else [(178, 154, 136, 255), (156, 132, 124, 255)][q < .1])
-            d.line((f(a, k0), a, f(b, k0), b), fill=(150, 126, 118, 255)); d.line((f(a, k0) + 1, a, f(b, k0) + 1, b), fill=(232, 216, 186, 255) if j < 4 else (186, 162, 142, 255))
-        d.line((0, a, w, a), fill=(150, 126, 118, 255)); d.line((0, a + 1, w, a + 1), fill=(236, 220, 190, 255) if j < 4 else (190, 166, 146, 255))
+        lo = j > 4; line, lite = ((126, 104, 104, 255), (176, 152, 136, 255)) if lo else ((158, 134, 122, 255), (238, 222, 192, 255))
+        for i in range(8):
+            x0 = i * 32 + (j % 2) * 16; q = r.random()
+            for x in (x0, x0 - w):
+                if q < .3: d.rectangle((x, a, x + 31, b - 1), fill=[(218, 198, 164, 255), (194, 170, 146, 255)][q < .15] if not lo else [(158, 134, 124, 255), (134, 112, 110, 255)][q < .15])
+                d.line((x, a, x, b), fill=line); d.line((x + 1, a, x + 1, b), fill=lite)
+                if q > .8: d.line((x + 9, a + (b - a) // 2, x + 15, a + (b - a) // 2 + 1), fill=line)
+        d.line((0, a, w, a), fill=line); d.line((0, a + 1, w, a + 1), fill=lite)
+    return im
+
+
+def trestle(w=234, h=80):
+    """A one-jump wooden stand with apple crates underneath."""
+    im = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(im); D, M, L, K = (92, 58, 50, 255), (142, 94, 62, 255), (190, 138, 94, 255), (62, 40, 42, 255)
+    def post(x, y0, y1, r=4): d.rectangle((x - r, y0, x + r, y1), fill=M); d.line((x - r, y0, x - r, y1), fill=L); d.line((x - r + 1, y0, x - r + 1, y1), fill=L); d.rectangle((x + r - 2, y0, x + r, y1), fill=D)
+    for x0, x1 in ((24, 78), (156, 210)):
+        for (ax, ay, bx, by) in ((x0, 20, x1, 70), (x1, 20, x0, 70)): d.line((ax, ay, bx, by), fill=D, width=5); d.line((ax, ay - 1, bx, by - 1), fill=M, width=3)
+    for x in (18, 84, 150, 216): post(x, 14, h - 3); d.rectangle((x - 7, h - 6, x + 7, h - 1), fill=(168, 150, 132, 255)); d.line((x - 7, h - 6, x + 7, h - 6), fill=(232, 218, 188, 255))
+    r = random.Random(5)
+    for x, y, cw, ch in ((98, 44, 40, 33), (104, 22, 30, 22)):
+        d.rectangle((x, y, x + cw, y + ch), fill=D)
+        for i in range(0, ch - 3, 8): d.rectangle((x + 1, y + 1 + i, x + cw - 1, y + 6 + i), fill=(206, 158, 100, 255)); d.line((x + 1, y + 1 + i, x + cw - 1, y + 1 + i), fill=(246, 208, 146, 255))
+        for i in range(cw // 7): ax, ay = x + 4 + i * 7, y - 1 - (i % 2) * 2; d.ellipse((ax - 4, ay - 4, ax + 4, ay + 4), fill=INK); d.ellipse((ax - 3, ay - 3, ax + 3, ay + 3), fill=(212, 56, 46, 255) if r.random() < .8 else (156, 190, 74, 255)); d.point((ax - 1, ay - 2), fill=(255, 216, 190, 255))
+    pl = plank(w); im.alpha_composite(pl, (0, 0)); d.rectangle((2, 10, w - 3, 13), fill=K); return im
+
+
+GLASS = [(0, 0, 0)] * 3, [(120, 78, 40), (196, 148, 72), (250, 220, 142)], [(96, 158, 160), (150, 206, 196), (222, 246, 232)], [(150, 128, 112), (204, 184, 152), (238, 224, 194)], [(34, 86, 62), (62, 132, 76), (128, 192, 96)], [(150, 44, 46), (212, 72, 60), (250, 150, 120)]
+
+
+def greenhouse():
+    w, h = 260, 150; c = Canvas(w, h, 130, 142); r = random.Random(4)
+    for i in range(26): x = r.uniform(-104, 104); y = r.uniform(18, 58) * (1 - abs(x) / 180); c.ell((x, y, -8), (r.uniform(10, 18), r.uniform(9, 15), 6), 4)
+    for i in range(16): c.ell((r.uniform(-100, 100), r.uniform(20, 54), 2), (2.6, 2.6, 2.6), 5)
+    im = Image.fromarray(c.shade(GLASS)); g = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(g); P = lambda x, y: (130 + x, 142 - y); body = [P(-116, 0), P(-116, 62), P(-70, 100), P(70, 100), P(116, 62), P(116, 0)]
+    d.polygon(body, fill=(188, 226, 220, 118))
+    for x in range(-150, 150, 44): d.polygon([P(x, 0), P(x + 16, 0), P(x + 76, 100), P(x + 60, 100)], fill=(244, 255, 250, 74))
+    m = Image.new('L', (w, h)); ImageDraw.Draw(m).polygon(body, fill=255); base = Image.new('RGBA', (w, h)); bd = ImageDraw.Draw(base); bd.polygon(body, fill=(116, 170, 158, 255)); base.alpha_composite(im); base.alpha_composite(g); base.putalpha(m); f = Canvas(w, h, 130, 142); C = lambda a, b, r=1.7: f.cap((*a, 0), (*b, 0), r, r, 1)
+    for x in range(-116, 117, 29): t = 62 + max(0, 116 - max(70, abs(x))) / 46 * 38; C((x, 0), (x, t))
+    for a, b in (((-116, 62), (-70, 100)), ((-70, 100), (70, 100)), ((70, 100), (116, 62)), ((-116, 62), (116, 62)), ((-116, 30), (116, 30)), ((-40, 100), (-40, 112)), ((40, 100), (40, 112)), ((-40, 112), (40, 112))): C(a, b, 2.2)
+    for x in range(-120, 121, 6): f.cap((x, 4, 4), (x, 9, 4), 4, 4, 3)
+    f.ell((0, 118, 0), (4, 7, 4), 1); fr = Image.fromarray(f.shade(GLASS)); base.alpha_composite(fr); return base
+
+
+def tower():
+    """Clock tower whose pendulum shows through the arch."""
+    w, h = 120, 250; c = Canvas(w, h, 60, 242)
+    for y in range(4, 170, 7):
+        for x in np.linspace(-32, 32, 17): c.ell((x, y, 24 * math.sqrt(max(0, 1 - (x / 36) ** 2))), (3.4, 4.2, 3.4), 4)
+    for y, r, m in ((6, 40, 4), (108, 37, 1), (164, 38, 1), (170, 40, 4)): c.cap((-r, y, 12), (r, y, 12), 4.5, 4.5, m)
+    c.cap((0, 180, 0), (0, 226, 0), 34, 3, 5); c.ell((0, 230, 0), (4.5, 6, 4.5), 1); c.ell((0, 138, 20), (23, 23, 9), 1); c.ell((0, 138, 24), (19, 19, 8), 3)
+    for i in range(12): a = i * math.pi / 6; c.ell((math.cos(a) * 15.5, 138 + math.sin(a) * 15.5, 33), (1.3, 1.3, 1.3), 6)
+    c.cap((0, 138, 34), (7, 146, 34), 1.3, 1.1, 6); c.cap((0, 138, 34), (-3, 151, 34), 1.1, .8, 6); c.ell((0, 138, 35), (2.2, 2.2, 2), 1)
+    for x in range(-13, 14, 2): c.cap((x, 14, 27), (x, 84 - x * x * .06, 27), 1.6, 1.6, 6)
+    for x in (-16, 16): c.cap((x, 12, 28), (x, 80, 28), 2.6, 2.6, 1)
+    for i in range(9): a = i / 8 * math.pi; b = (i + 1) / 8 * math.pi; c.cap((math.cos(a) * 16, 80 + math.sin(a) * 12, 28), (math.cos(b) * 16, 80 + math.sin(b) * 12, 28), 2.6, 2.6, 1) if i < 8 else None
+    P = list(BRASS); P[3] = [(214, 200, 172), (246, 238, 214), (255, 253, 244)]; return Image.fromarray(c.shade(P))
+
+
+def bob():
+    c = Canvas(24, 74, 12, 4); c.cap((0, 0, 0), (0, -54, 0), 1, 1, 1); c.ell((0, -59, 0), (8, 8, 6), 1); return Image.fromarray(c.shade(BRASS))
+
+
+def branch():
+    """Dark leaves that hang into the front of the picture."""
+    r = random.Random(21); w, h = 230, 104; im = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(im); d.line([(0, 8), (60, 20), (120, 22), (196, 44)], fill=(36, 34, 52, 255), width=7); d.line([(60, 20), (92, 52), (112, 78)], fill=(36, 34, 52, 255), width=4)
+    for i in range(120):
+        t = r.random(); x, y = (t * 200, 8 + t * 36) if i % 3 else (60 + t * 52, 20 + t * 58); x += r.gauss(0, 11); y += r.gauss(4, 9); a = r.uniform(-.5, 1.4); l = r.uniform(7, 13); q = (math.cos(a) * l, math.sin(a) * l); n = (-math.sin(a) * l * .34, math.cos(a) * l * .34)
+        d.polygon([(x, y), (x + q[0] * .5 + n[0], y + q[1] * .5 + n[1]), (x + q[0], y + q[1]), (x + q[0] * .5 - n[0], y + q[1] * .5 - n[1])], fill=[(28, 52, 58, 255), (34, 68, 62, 255), (44, 84, 66, 255)][i % 3])
+    for x, y in ((74, 44), (150, 48), (108, 84)): d.ellipse((x - 6, y - 5, x + 6, y + 7), fill=(92, 30, 46, 255)); d.ellipse((x - 5, y - 4, x + 2, y + 3), fill=(136, 42, 50, 255))
+    return im
+
+
+def grass(w=140, h=26):
+    r = random.Random(8); im = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(im)
+    for i in range(110): x = r.uniform(6, w - 6); k = 1 - abs(x / w - .5) * 1.7; l = r.uniform(7, 24) * max(.25, k); b = r.gauss(0, 5); d.polygon([(x - 1.6, h), (x + b, h - l), (x + 1.6, h)], fill=[(30, 58, 58, 255), (40, 78, 64, 255), (56, 102, 70, 255)][i % 3])
+    for _ in range(7): x = r.uniform(18, w - 18); y = r.uniform(5, 13); d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(255, 244, 214, 255)); d.point((x, y), fill=(236, 170, 60, 255))
     return im
 
 
@@ -114,15 +189,16 @@ def balloon():
 
 
 def layers():
-    sky = dith(Image.new('RGBA', (64, 300)), [(52, 112, 190), (84, 150, 216), (134, 192, 232), (190, 222, 236), (240, 234, 214), (252, 224, 184)], 0, 300)
-    return {'sky': sky, 'cloudA': cloud(260, 96, 4, 26), 'cloudB': cloud(170, 60, 9, 16), 'cloudC': cloud(110, 38, 12, 11), 'far': hills(760, 130, ((34, 14, (176, 206, 212), (150, 186, 200)), (62, 11, (142, 188, 178), (116, 164, 162))), 2), 'near': hills(900, 90, ((18, 9, (116, 170, 124), (84, 138, 108)), (44, 6, (92, 152, 96), (64, 116, 86))), 5),
-            'obs': observatory(), 'treeA': tree(150, 190, 56, 3), 'treeB': tree(120, 160, 44, 8), 'treeC': tree(90, 120, 33, 15, False), 'rail': rail(), 'floor': floor(), 'plank': plank(), 'balloon': balloon(), **{f'arm{i}': armillary(i) for i in range(12)}}
+    sky = dith(Image.new('RGBA', (64, 300)), [(46, 104, 186), (78, 144, 214), (128, 188, 232), (186, 220, 236), (240, 234, 214), (252, 224, 184)], 0, 300)
+    return {'sky': sky, 'cloudA': cloud(260, 96, 4, 26), 'cloudB': cloud(170, 60, 9, 16), 'cloudC': cloud(110, 38, 12, 11), 'peak': hills(1024, 150, ((46, 24, 3, (196, 214, 226), (164, 192, 212), 0), (86, 12, 5, (164, 200, 202), (138, 180, 186), 0)), 7), 'far': hills(1024, 120, ((26, 13, 3, (142, 188, 178), (116, 164, 162), 1), (58, 9, 4, (128, 178, 142), (98, 148, 128), 1)), 2), 'near': hills(1024, 96, ((22, 8, 3, (112, 168, 116), (80, 134, 102), 1), (46, 6, 5, (92, 152, 96), (62, 114, 84), 1)), 5),
+            'obs': observatory(), 'house': greenhouse(), 'tower': tower(), 'bob': bob(), 'treeA': tree(150, 190, 56, 3), 'treeB': tree(120, 160, 44, 8), 'treeC': tree(90, 120, 33, 15, False), 'rail': rail(), 'floor': floor(), 'plank': plank(240), 'trestle': trestle(), 'balloon': balloon(), 'branch': branch(), 'grass': grass(), **{f'arm{i}': armillary(i) for i in range(12)}}
 
 
 if __name__ == '__main__':
-    S = layers(); im = Image.new('RGBA', (640, 300))
-    for x in range(0, 640, 64): im.alpha_composite(S['sky'], (x, 0))
-    P = lambda n, x, y: im.paste(S[n], (int(x), int(y)), S[n]); gy = 214
-    P('cloudA', 20, 40); P('cloudB', 380, 20); P('cloudC', 280, 70); P('far', -40, gy - 90); P('near', -100, gy - 62); P('treeC', 10, gy - 118); P('obs', 330, gy - 200); P('arm3', 150, gy - 146); P('treeB', 260, gy - 156); P('treeA', -30, gy - 186); P('treeA', 540, gy - 186)
-    for x in range(0, 640, 128): P('rail', x, gy - 40)
-    P('floor', -230, gy); P('balloon', 200, 10); P('plank', 210, 128); im.resize((1280, 600), 0).save('/tmp/claude-0/s/764751441788/scratchpad/stage.png')
+    import sys
+    S = layers(); names = ['peak', 'far', 'near', 'house', 'tower', 'trestle', 'branch', 'grass', 'floor', 'plank', 'bob']; W0 = 1040; x = y = rh = 0; im = Image.new('RGBA', (W0, 900), (120, 170, 214, 255))
+    for n in names:
+        q = S[n]
+        if x + q.width > W0: x, y, rh = 0, y + rh + 6, 0
+        im.alpha_composite(q, (x, y)); x += q.width + 6; rh = max(rh, q.height)
+    im.save(sys.argv[1])

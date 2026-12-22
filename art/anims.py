@@ -16,9 +16,9 @@ def common(S, o):
         (18, dict(hy=hy - 3.5, nf=(-11, 14, 5), ff=(8, 0, -5), np=60, fp=0)),
         (23, dict(hy=hy + 1, nf=(9, 14, 5), ff=(-9, 1, -5), np=12, fp=22))], step=4, loop=True)
     a = o['air']
-    n['jump'] = Anim(S, 24, [(0, dict(hy=hy - 9, lean=16, nf=(10, 0, 6), ff=(-12, 0, -6), vy=0)), (4, dict(a, hy=hy + 3, lean=6, nf=(7, 2, 6), ff=(-9, -1, -6), np=30, fp=50, vy=7), 'o'),
-                             (14, dict(nf=(14, 16, 7), ff=(-8, 5, -6), np=10, fp=46, vy=4)), (24, dict(vy=1, nf=(13, 17, 7), ff=(-6, 9, -6)))], cuts=[0, 3, 6, 12, 18])
-    n['fall'] = Anim({**S, **a, 'hy': hy + 3, 'vy': 1, 'nf': (13, 17, 7), 'ff': (-6, 9, -6), 'np': 10, 'fp': 40}, 24, [(0, {}), (10, dict(vy=-6, nf=(11, 5, 7), ff=(-10, 8, -6), np=14, fp=30, lean=3)), (24, dict(vy=-8, nf=(9, 2, 7), ff=(-11, 5, -6)))], cuts=[0, 6, 12, 18])
+    n['jump'] = Anim(S, 24, [(0, dict(hy=hy - 9, lean=16, nf=(10, 0, 6), ff=(-12, 0, -6), vy=0)), (4, dict(a, hy=hy + 4, lean=12, nf=(4, -3, 6), ff=(-15, -3, -6), np=52, fp=72, vy=7), 'o'),
+                             (13, dict(nf=(14, 13, 7), ff=(-12, 3, -6), np=10, fp=56, lean=8, vy=4)), (24, dict(vy=1, nf=(13, 19, 7), ff=(-3, 11, -6), lean=14))], cuts=[0, 3, 6, 12, 18])
+    n['fall'] = Anim({**S, **a, 'hy': hy + 3, 'vy': 1, 'nf': (13, 19, 7), 'ff': (-3, 11, -6), 'np': 10, 'fp': 56, 'lean': 14}, 24, [(0, {}), (10, dict(vy=-6, nf=(13, 9, 7), ff=(-9, 9, -6), np=6, fp=40, lean=4)), (24, dict(vy=-8, nf=(9, -1, 7), ff=(-12, 3, -6), np=20, fp=44, lean=-2))], cuts=[0, 6, 12, 18])
     n['land'] = Anim(S, 10, [(0, dict(hy=hy - 12, lean=22, vy=-3, nf=(13, 0, 6), ff=(-14, 0, -6))), (10, dict(hy=hy - 1, lean=S['lean'], vy=0, nf=S['nf'], ff=S['ff']))], cuts=[0, 3, 6])
     d = o['dash']
     n['dash'] = Anim(S, 16, [(0, dict(hy=hy - 6, lean=26, vx=4)), (3, dict(d, hy=hy - 9, lean=52, head=-24, nf=(19, 4, 6), ff=(-31, 11, -6), np=-10, fp=62, vx=11, face='a'), 'o'), (12, dict(nf=(14, 5, 6), ff=(-34, 13, -6), vx=11)), (16, dict(hy=hy - 5, lean=20, nf=(18, 0, 6), ff=(-20, 0, -6), np=0, fp=20, vx=3))], cuts=[0, 2, 5, 9, 13])
@@ -101,4 +101,15 @@ A['ai'] = Anim(AIRA, 60, [(0, {}), (10, dict(lean=-22, nh=(-2, 20, 13), fh=(2, 1
 A['trans'] = Anim(AS, 50, [(0, {}), (12, dict(hy=35, lean=26, nh=(10, -15, 14), fh=(10, -15, 2), w=-88, pull=-14, face='z'), 'o'), (20, dict(hy=44, lean=-14, head=-14, nh=(16, 16, 14), fh=(-18, 14, -12), w=70, pull=0, face='a', vy=-7), 'o'), (38, dict(lean=-11)), (50, Q)], cuts=[0, 5, 10, 14, 17, 20, 25, 30, 35, 41, 46])
 A['win'] = Anim(AS, 90, [(0, {}), (12, dict(hy=43, lean=0, nh=(12, 16, 14), fh=(8, 10, 4), w=92, nf=(9, 0, 6), ff=(-9, 0, -6)), 'o'), (22, dict(nh=(16, -8, 14), fh=(12, -10, 4), w=-90, pull=-6), 'i'), (44, dict(fh=(14, 17, -6), head=-6, face='s')), (90, dict(fh=(14, 18, -6)))], cuts=[0, 4, 8, 12, 16, 19, 22, 30, 37, 44, 58, 74])
 A['intro'] = Anim({**AS, 'hy': 27, 'lean': 40, 'nf': (14, 0, 6), 'ff': (-16, 2, -6), 'fp': 60, 'nh': (16, -16, 13), 'fh': (22, -20, 0), 'w': 176, 'face': 'z', 'head': 10}, 80, [(0, {}), (28, dict(fh=(20, -19, 0))), (42, dict(hy=41, lean=2, head=-4, nh=(10, 14, 14), fh=(18, 6, -4), w=96, fp=0, face='s')), (54, dict(nh=(10, 8, 14), w=110)), (66, Q), (80, {})], cuts=[0, 9, 18, 28, 32, 36, 40, 44, 50, 56, 60, 64, 70])
+# ---------------------------------------------------------------- assistants: drop in, act, hop away
+GS = dict(hy=44, lean=5, yaw=40, nh=(11, -15, 13), fh=(-7, -16, -9), nf=(10, 0, 6), ff=(-13, 0, -6), ne=(-1, -.6, .5), fe=(-1, -.6, -.5))
+INN = (0, dict(hy=48, lean=14, nf=(12, 16, 6), ff=(-6, 10, -6), np=10, fp=40, nh=(14, 8, 13), fh=(-14, 10, -10), face='a'))
+LND = (7, dict(hy=34, lean=24, nf=(14, 0, 6), ff=(-15, 0, -6), np=0, fp=0, nh=(12, -16, 13), fh=(-8, -16, -9)), 'o')
+OUTT = [(0, {}), (6, dict(hy=36, lean=20, nh=(8, -16, 13), fh=(-8, -16, -9)), 'o'), (12, dict(hy=50, lean=-8, nf=(14, 14, 6), ff=(-2, 18, -6), np=10, fp=30, nh=(16, 4, 13), fh=(-12, 8, -9), face='s'), 'o'), (22, dict(lean=-4))]
+out = lambda t: [(t + a[0], *a[1:]) for a in OUTT]
+common_g = {'idle': Anim(GS, 48, [(0, {}), (24, dict(hy=42.6, lean=7, nh=(11, -16.4, 13), fh=(-7, -17.2, -9)))], loop=True)}
+VO = {**common_g, 'call': Anim(GS, 78, [INN, LND, (14, dict(hy=40, lean=-10, head=-10, fh=(10, 17, -7), nh=(-10, -8, 14), twist=-24), 'o'), (19, dict(hy=37, hx=5, lean=22, head=2, twist=24, fh=(23, 1, -5), nh=(18, -5, 14), nf=(21, 0, 6), ff=(-17, 0, -6), vx=-3), 'o'), (34, dict(hx=3, lean=18)), (50, dict(lean=20, hx=4))] + out(52))}
+DA = {**common_g, 'call': Anim(GS, 78, [INN, LND, (15, dict(hy=41, lean=-8, head=-6, twist=30, nh=(-13, 6, 14), fh=(8, -10, -8)), 'o'), (20, dict(hy=40, hx=5, lean=16, head=-12, twist=-30, nh=(25, 9, 12), fh=(-14, -4, -10), nf=(20, 0, 6), vx=-3), 'o'), (36, dict(nh=(24, 12, 12), lean=12)), (50, dict(nh=(25, 10, 12), lean=14, face='s'))] + out(52))}
+CO = {**common_g, 'call': Anim(GS, 78, [INN, LND, (14, dict(hy=41, lean=12, head=8, nh=(13, -6, 14), fh=(12, -8, -4), face='z'), 'o'), (22, dict(hy=46, lean=-9, head=-14, nh=(13, 20, 13), fh=(-19, 2, -11), face='a', vy=-4), 'o'), (38, dict(nh=(12, 22, 13), lean=-7, vy=-2)), (50, dict(nh=(13, 20, 13), face='s'))] + out(52))}
 CHARS = {'newton': (Newton, N), 'anning': (Anning, A)}
+AIDS = {'volta': VO, 'darwin': DA, 'copernicus': CO}

@@ -12,12 +12,12 @@ const MAX = 2400;
 export class Gl {
   g: WebGL2RenderingContext; cv: HTMLCanvasElement; w = 1; h = 1; draws = 0; quads = 0; lost = false;
   private vb: WebGLBuffer; private d = new Float32Array(MAX * 4 * 16); private n = 0; private tex: Tex | null = null; private add = false; private uv4!: WebGLUniformLocation; private uz!: WebGLUniformLocation;
-  private v = [1, 1, 0, 0]; private pr!: WebGLProgram; private vao!: WebGLVertexArrayObject; white!: Tex; private store: [HTMLCanvasElement | HTMLImageElement | ImageBitmap, Tex][] = [];
+  private v = [1, 1, 0, 0]; private pr!: WebGLProgram; private vao!: WebGLVertexArrayObject; white!: Tex; private store: [HTMLCanvasElement | HTMLImageElement | ImageBitmap, Tex][] = []; private live: Tex[] = [];
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv;
     const g = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); if (!g) throw new Error('这个浏览器不支持 WebGL2'); this.g = g; this.vb = g.createBuffer()!; this.init();
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    cv.addEventListener('webglcontextrestored', () => { this.vb = g.createBuffer()!; this.init(); for (const [src, t] of this.store) t.t = this.up(src); this.lost = false; });
+    cv.addEventListener('webglcontextrestored', () => { this.vb = g.createBuffer()!; this.init(); for (const [src, t] of this.store) t.t = this.up(src); for (const t of this.live) t.t = this.blank(t.w, t.h); this.lost = false; });
   }
   private init() {
     const g = this.g, sh = (t: number, s: string) => { const x = g.createShader(t)!; g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(g.getShaderInfoLog(x) ?? 'shader'); return x; };
@@ -32,7 +32,12 @@ export class Gl {
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); this.tex = null; return t;
   }
   texture(src: HTMLCanvasElement | HTMLImageElement): Tex { const t = { t: this.up(src), w: src.width, h: src.height }; this.store.push([src, t]); return t; }
-  drop(t: Tex) { this.g.deleteTexture(t.t); this.store = this.store.filter((q) => q[1] !== t); if (this.tex === t) this.tex = null; }
+  private blank(w: number, h: number) { const g = this.g, t = g.createTexture()!; g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, w, h); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); this.tex = null; return t; }
+  /** A picture that is redrawn while the game runs. */
+  canvas(w: number, h: number): Tex { const t = { t: this.blank(w, h), w, h }; this.live.push(t); return t; }
+  /** Copies the rectangle x0..x1, y0..y1 of a pixel buffer of width bw to (x0+dx, y0+dy). Alpha is 0 or 255 only. */
+  put(t: Tex, px: Uint8Array, bw: number, x0: number, y0: number, x1: number, y1: number, dx = 0, dy = 0) { if (x1 <= x0 || y1 <= y0) return; if (this.tex === t) this.flush(); const g = this.g; g.bindTexture(g.TEXTURE_2D, t.t); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ROW_LENGTH, bw); g.texSubImage2D(g.TEXTURE_2D, 0, x0 + dx, y0 + dy, x1 - x0, y1 - y0, g.RGBA, g.UNSIGNED_BYTE, px, (y0 * bw + x0) * 4); g.pixelStorei(g.UNPACK_ROW_LENGTH, 0); }
+  drop(t: Tex) { this.g.deleteTexture(t.t); this.live = this.live.filter((q) => q !== t); this.store = this.store.filter((q) => q[1] !== t); if (this.tex === t) this.tex = null; }
   begin(w: number, h: number) { const g = this.g; if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } this.w = w; this.h = h; g.viewport(0, 0, w, h); g.clearColor(.08, .07, .13, 1); g.clear(g.COLOR_BUFFER_BIT); this.draws = this.quads = 0; }
   /** View: units per half screen and offset, with y up. */
   view(sx: number, sy: number, ox: number, oy: number) { this.flush(); this.v = [sx, sy, ox, oy]; }
@@ -41,6 +46,10 @@ export class Gl {
     const add = !!o.add; if (t !== this.tex || add !== this.add || this.n >= MAX) { this.flush(); this.tex = t; this.add = add; }
     const sx = o.sx ?? 1, sy = o.sy ?? 1, c = o.r ? Math.cos(o.r) : 1, s = o.r ? Math.sin(o.r) : 0, k = o.tint, m = o.mix, a = o.a ?? 1; let i = this.n++ * 64;
     for (let q = 0; q < 4; q++) { const u = q === 1 || q === 2 ? 1 : 0, v = q > 1 ? 1 : 0, px = (u * tw - ox) * sx, py = (oy - v * th) * sy, d = this.d; d[i++] = x + px * c - py * s; d[i++] = y + px * s + py * c + px * (o.k ?? 0); d[i++] = tx + u * tw; d[i++] = ty + v * th; d[i++] = k ? k[0] : 1; d[i++] = k ? k[1] : 1; d[i++] = k ? k[2] : 1; d[i++] = a; d[i++] = m ? m[0] : 0; d[i++] = m ? m[1] : 0; d[i++] = m ? m[2] : 0; d[i++] = m ? m[3] : 0; d[i++] = tx + .5; d[i++] = ty + .5; d[i++] = tx + tw - .5; d[i++] = ty + th - .5; }
+  }
+  /** A strip of a picture whose top and bottom edges have different widths: ground seen in perspective. */
+  strip(t: Tex, tx: number, ty: number, tw: number, th: number, y1: number, x0: number, x1: number, y0: number, x2: number, x3: number, c: number[]) {
+    if (t !== this.tex || this.add || this.n >= MAX) { this.flush(); this.tex = t; this.add = false; } let i = this.n++ * 64; for (const [x, y, u, v] of [[x0, y1, tx, ty], [x1, y1, tx + tw, ty], [x3, y0, tx + tw, ty + th], [x2, y0, tx, ty + th]]) { this.d.set([x, y, u, v, c[0], c[1], c[2], 1, 0, 0, 0, 0, tx + .5, ty + .5, tx + tw - .5, ty + th - .5], i); i += 16; }
   }
   rect(x: number, y: number, w: number, h: number, c: number[], a = 1, add = false) { this.quad(this.white, 1, 1, 2, 2, x, y, 0, 2, { sx: w / 2, sy: h / 2, tint: c, a, add }); }
   /** Free quad in world space, for slanted bands and beams. */

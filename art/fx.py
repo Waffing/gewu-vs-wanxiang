@@ -174,6 +174,44 @@ def wave(t, n=6):
 def bubble(i): X, Y, r, a, by = grid(14, 14); R = 5.5 - i; img = np.zeros((14, 14, 4), np.uint8); img[r < R] = (120, 200, 222, 255); img[(r < R) & (r > R - 1.4)] = (220, 248, 255, 255); img[np.hypot(X + 2, Y + 2) < 1.3] = (255, 255, 255, 255); return img, 7, 7
 
 
+def bolt(i, L=150, h=92):
+    """Forked discharge between the pile and the target; a new shape every frame."""
+    w = L + 20; X, Y, r, a, by = grid(w, h, 8, h / 2); rnd = random.Random(40 + i); f = np.full(X.shape, 99.); VIO = ((116, 62, 176), (176, 120, 240), (246, 226, 130), (255, 255, 255))
+    def path(x0, y0, x1, y1, amp, wd, n):
+        P = [(x0 + (x1 - x0) * q / n, y0 + (y1 - y0) * q / n + (rnd.uniform(-amp, amp) if 0 < q < n else 0)) for q in range(n + 1)]
+        for (ax, ay), (bx, by2) in zip(P, P[1:]):
+            dx, dy = bx - ax, by2 - ay; t = np.clip(((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy), 0, 1); f[:] = np.minimum(f, np.hypot(X - ax - dx * t, Y - ay - dy * t) / wd)
+        return P
+    for k in (-1, 0, 1):
+        P = path(0, 0, L - abs(k) * 16, k * 24 + rnd.uniform(-6, 6), 11, 4.4 if k == 0 else 3, 8); q = rnd.choice(P[2:6]); path(q[0], q[1], q[0] + 26, q[1] + rnd.choice((-1, 1)) * 20, 5, 2, 3)
+    return paint(np.where(f < 1, 1 - f * .92, -1), VIO), 8, h / 2
+
+
+def finch(t, n=6):
+    c = Canvas(40, 40, 20, 20); q = math.sin(t / n * 2 * math.pi); P = [(0, 0, 0)] * 3, [(120, 66, 40), (184, 112, 58), (238, 178, 104)], [(150, 130, 104), (228, 208, 168), (255, 246, 220)], [(60, 40, 44), (98, 66, 58), (150, 108, 80)], [(150, 96, 28), (232, 170, 56), (255, 230, 140)]
+    c.cap((-7, 1, 0), (-15, 2.5 + q, 0), 2.2, .8, 3); c.ell((-1, 0, 0), (8, 5.4, 5), 1, .12); c.ell((1, -2, 1), (6, 3.6, 4.6), 2, .1); c.ell((7, 3.4, 0), (4.4, 4.2, 4), 1); c.cap((10.5, 3.2, 0), (14, 2.4, 0), 1.5, .4, 4)
+    for sg, z in ((1, 4), (-1, -4)): c.cap((1, 1, z), (-3, 1 + q * 9, z * 1.8), 3, 2.2, 3, .5); c.cap((-3, 1 + q * 9, z * 1.8), (-9, 2 + q * 14, z * 2.2), 2.2, .7, 3, .5)
+    im = c.shade(P); x, y = int(20 + 8.4), int(20 - 4.6); im[y, x] = (26, 20, 40, 255); im[y - 1, x] = (255, 255, 255, 255); return im, 20, 20
+
+
+def planet(i):
+    c = Canvas(44, 34, 22, 17); P = [(0, 0, 0)] * 3, [[(150, 66, 48), (222, 118, 70), (255, 196, 136)], [(40, 92, 150), (72, 156, 212), (190, 236, 250)], [(150, 104, 50), (226, 178, 96), (255, 238, 178)]][i], [(110, 78, 60), (186, 146, 96), (250, 224, 160)]
+    R = (8, 9.5, 8.5)[i]; c.ell((0, 0, 0), (R, R, R), 1)
+    if i == 2:
+        for k in range(40): a, b = k / 40 * 2 * math.pi, (k + 1) / 40 * 2 * math.pi; c.cap((math.cos(a) * 17, math.sin(a) * 4, math.sin(a) * -15), (math.cos(b) * 17, math.sin(b) * 4, math.sin(b) * -15), 1.2, 1.2, 2)
+    im = c.shade(P); yy, xx = np.nonzero((c.m == 1) & (c.z > -9000)); 
+    for y, x in zip(yy, xx):
+        if (y * 7 // 9 + i) % 3 == 0 and im[y, x, 3] and (x + y) % 2 == 0: im[y, x, :3] = (im[y, x, :3] * .86).astype(np.uint8)
+    return im, 22, 17
+
+
+def speed(i):
+    """Thin streaks left behind by a dash."""
+    r = random.Random(i + 3); im = Image.new('RGBA', (92, 70)); d = ImageDraw.Draw(im)
+    for _ in range(9): y = r.randrange(4, 66); x = r.randrange(0, 40); l = r.randrange(20, 52); d.line((x, y, x + l, y), fill=(236, 246, 255, 255) if r.random() < .6 else (160, 206, 246, 255), width=1 + (r.random() < .3))
+    return np.array(im), 80, 66
+
+
 def apple():
     im = Image.new('RGBA', (15, 16)); d = ImageDraw.Draw(im); d.ellipse((0, 3, 14, 15), fill=INK); d.ellipse((1, 4, 13, 14), fill=(206, 50, 46, 255)); d.ellipse((2, 4, 8, 10), fill=(244, 110, 80, 255)); d.point((4, 6), fill=(255, 230, 200, 255)); d.line((7, 4, 8, 1), fill=(92, 56, 40, 255)); d.polygon([(8, 3), (12, 0), (11, 3)], fill=(104, 180, 84, 255)); return np.array(im), 7, 9
 
@@ -192,7 +230,7 @@ def build():
         'cut': K(lambda k: crescent(34, k), 5), 'guard': K(lambda k: star(20, 8, k, 3, .4, GUARD), 5), 'gring': K(lambda k: ring(6, 26, k, GUARD, 1, .22), 5), 'break': K(lambda k: star(56, 22, k, 8, .2, GUARD), 9),
         'dust': K(lambda k: puff(12, k, 2), 6), 'dustB': K(lambda k: puff(24, k, 5, n=11), 8), 'ring': K(lambda k: ring(8, 84, k, COLD, 1, .2), 8), 'ringF': K(lambda k: ring(10, 96, k, GOLD, .28, .22), 8), 'burst': K(lambda k: ring(10, 112, k, GOLD, 1, .3), 9),
         'smoke': K(smoke, 8), 'aura': L(aura, 6), 'prism': K(prism, 4), 'rays': K(rays, 9), 'raysA': K(lambda k: rays(k, 104, 17, 90), 8), 'well': L(well, 8), 'orb': L(orb, 2), 'sword': L(sword, 7), 'orbit': K(orbit, 13), 'lance': K(lance, 6), 'apple': [apple()], 'leaf': L(leaf, 3),
-        'ammo': L(ammonite, 8), 'ptero': L(ptero, 6), 'ichthyo': L(ichthyo, 8), 'plesio': L(plesio, 8), 'pillar': L(pillar, 5), 'shard': L(shard, 4), 'dart': [dart()], 'crack': K(crack, 8), 'wave': L(wave, 6), 'bubble': L(bubble, 3), 'spark': K(lambda k: star(12, 6, k, 7, .4), 5)}
+        'ammo': L(ammonite, 8), 'ptero': L(ptero, 6), 'ichthyo': L(ichthyo, 8), 'plesio': L(plesio, 8), 'pillar': L(pillar, 5), 'shard': L(shard, 4), 'dart': [dart()], 'crack': K(crack, 8), 'wave': L(wave, 6), 'bubble': L(bubble, 3), 'spark': K(lambda k: star(12, 6, k, 7, .4), 5), 'volt': L(bolt, 5), 'finch': L(finch, 6), 'planet': L(planet, 3), 'speed': L(speed, 3)}
 
 
 if __name__ == '__main__':

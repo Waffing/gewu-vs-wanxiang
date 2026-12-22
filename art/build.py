@@ -1,11 +1,9 @@
 """Bakes every sprite into src/assets: python3 art/build.py"""
 import json, os, sys
-from multiprocessing import Pool
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-import anims, fx, stage, portrait, ui
-from rig import bake, OX, OY
+import anims, clips, fx, stage, portrait, ui
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets')
 
@@ -37,19 +35,11 @@ def pack(name, frames, width=2048):
     return [[*map(int, pos[i]), items[i].shape[1], items[i].shape[0], ox, oy] for i, ox, oy in ref], [width, H]
 
 
-def one(job):
-    c, a = job; cls, table = anims.CHARS[c]; return c, a, [(t, img) for t, img, _ in bake(cls(), table[a])]
-
-
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); meta = {}
-    with Pool() as p: res = p.map(one, [(c, a) for c in anims.CHARS for a in anims.CHARS[c][1]], chunksize=2)
-    for c, (cls, table) in anims.CHARS.items():
-        fr, an = [], {}
-        for cc, a, lst in res:
-            if cc == c: an[a] = dict(n=table[a].total, loop=table[a].loop, t=[t for t, _ in lst], f=[len(fr) + i for i in range(len(lst))]); fr += [(im, OX, OY) for _, im in lst]
-        f, size = pack(c, fr); alt = [[list(map(int, x)), list(map(int, y))] for k, v in cls.alt.items() for x, y in zip(cls.pal[k], v)]
-        alt += [[[int(v * .5) for v in cls.pal[k][0]], [int(v * .5) for v in v2[0]]] for k, v2 in cls.alt.items()]; meta[c] = dict(size=size, frames=f, anims=an, alt=alt)
+    os.makedirs(OUT, exist_ok=True); meta = {}; clips.build()
+    for c, (cls, _) in anims.CHARS.items():                     # second colours for the portraits
+        alt = [[list(map(int, x)), list(map(int, y))] for k, v in cls.alt.items() for x, y in zip(cls.pal[k], v)]
+        meta[c] = dict(alt=alt + [[[int(v * .5) for v in cls.pal[k][0]], [int(v * .5) for v in v2[0]]] for k, v2 in cls.alt.items()])
     fr, an = [], {}
     for n, lst in fx.build().items(): an[n] = [len(fr), len(lst)]; fr += lst
     f, size = pack('fx', fr); meta['fx'] = dict(size=size, frames=f, anims=an)

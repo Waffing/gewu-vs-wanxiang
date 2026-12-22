@@ -1,6 +1,6 @@
 import { FIGHTERS, PROJ } from '../data/fighters.ts';
 import { B, type Fighter, type World } from '../sim/types.ts';
-import { moveOf } from '../sim/world.ts';
+import { AID_MAX, moveOf } from '../sim/world.ts';
 
 /** Computer opponent. It only produces button presses, so it plays by the same rules as a person. */
 export interface Ai { lv: number; seed: number; q: [number, number][]; seen: number; wait: number; guard: number; hold: number; mood: number; last: number }
@@ -20,7 +20,7 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
   if (a.q.length) { const q = a.q[0]; if (--q[1] <= 0) a.q.shift(); return q[0]; }
   const p = P[a.lv], f = w.f[i], o = w.f[1 - i], fwd = o.x >= f.x ? B.R : B.L, back = fwd === B.R ? B.L : B.R, dx = Math.abs(o.x - f.x), dy = o.y - f.y, M = FIGHTERS[f.id].moves;
   const ground = f.y <= 0 || f.plat, slow = f.id === 'anning';
-  if (a.wait > 0) a.wait--; if (a.guard > 0) { a.guard--; return B.D | (rnd(a) < .004 * a.lv && f.qi >= 50 ? B.DASH : 0); }
+  if (a.wait > 0) a.wait--; if (a.guard > 0) { a.guard--; return B.D | (rnd(a) < .004 * a.lv && f.qi >= 50 && dx < 300 ? B.DASH : 0); }
   // Being hit: escape or tech.
   if (f.st === 'fly' || f.st === 'hurt') {
     if (f.cN >= 3 && f.cN !== a.last && f.qi >= 100 && f.cD > 90 && f.cD <= 225 && !f.cSup) { a.last = f.cN; if (rnd(a) < p.burst * .22) return B.AS; }
@@ -45,6 +45,10 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
     }
   }
   if (!['idle', 'run', 'air', 'land', 'guard', 'dash'].includes(f.st)) return 0;
+  if (f.aq >= AID_MAX && !f.aid && f.st !== 'guard' && o.st !== 'lie' && o.st !== 'getup' && rnd(a) < .05 * p.move && Math.abs(dy) < 60 && (f.help === 'volta' ? dx < 165 && dx > 30 : f.help === 'darwin' ? dx > 110 && dx < 520 : dx < 240)) return B.AS | (f.help === 'copernicus' ? 0 : fwd);
+  // Platforms: go up after the opponent, or drop back down.
+  if (o.plat && dy > 50 && dx < 300 && ground && o.st !== 'fly' && rnd(a) < .12 * p.move) { a.q.push([B.K | (dx > 60 ? fwd : 0), 2], [dx > 60 ? fwd : 0, 16]); if (dy > 80) a.q.push([B.K | (dx > 60 ? fwd : 0), 2]); return dx > 60 ? fwd : 0; }
+  if (f.plat && dy < -50 && rnd(a) < .1 * p.move) return B.D | B.K;
   // Threats: a new enemy move or a shot closing in.
   const om = moveOf(o), shot = w.pr.find((q) => q.o !== i && !q.dead && q.k !== 'well' && Math.abs(q.x - f.x) < 120 && (q.vx === 0 || (f.x - q.x) * q.vx > 0) && Math.abs(q.y - f.y) < 130);
   const threat = om && o.t >= Math.min(p.react, 40) && !(o.t > 22 && om.cat < 2) && dx < (om.cat === 3 ? 330 : 145) ? o.mid * 2 + 1 : shot ? shot.id * 2 + 1000000 : -1;
@@ -60,8 +64,8 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
   const open = (om && o.t > (om.hits?.at(-1)?.t[1] ?? om.cancel ?? 20) + 2) || o.st === 'stun' || (o.st === 'land' && o.hs > 4);
   if (open && a.wait < 14 && rnd(a) < p.anti) { a.wait = p.wait; if (dx < 66) return o.st === 'stun' && f.qi >= 300 && rnd(a) < .3 ? B.D | B.SP : B.J; if (dx < 170) return B.DASH | fwd; }
   if (dy > 40 && dx < 70 && o.st !== 'fly' && a.wait < 10 && rnd(a) < p.anti * .3) { a.wait = p.wait; return rnd(a) < .6 ? B.U | B.J : B.U | B.SK; }
-  if (a.wait > 0) { if (a.hold <= 0) { a.hold = 8 + Math.floor(rnd(a) * 16); const r = rnd(a); a.mood = dx > 150 ? fwd : r < .45 ? fwd : r < .62 ? back : 0; } a.hold--; return dx < 44 && a.mood === fwd ? 0 : rnd(a) < p.move ? a.mood : 0; }
-  a.wait = Math.floor((p.wait + rnd(a) * p.wait) * (slow ? [1.17, 1, .85, .6][a.lv] : 1)); const r = rnd(a);
+  if (a.wait > 0) { if (a.hold <= 0) { a.hold = 8 + Math.floor(rnd(a) * 16); const r = rnd(a); a.mood = dx > 210 ? fwd : r < .45 ? fwd : r < .62 ? back : 0; } a.hold--; return dx < 44 && a.mood === fwd ? 0 : rnd(a) < p.move ? a.mood : 0; }
+  a.wait = Math.floor((p.wait + rnd(a) * p.wait) * (slow ? [1.27, 1.03, .86, .62][a.lv] : 1)); const r = rnd(a);
   if (f.st === 'dash') return dx < 80 ? B.J : 0;
   if (dx < 74) {
     if (o.st === 'guard') return r < .3 ? B.D | B.J : r < .5 ? B.D | B.SK : r < .75 ? B.J : B.K | fwd;
@@ -73,7 +77,8 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
     if (r < .24 && f.sta > 40) { tap(a, B.DASH | fwd, 4); tap(a, B.J | fwd, 2); return 0; } if (r < .36) { tap(a, B.K | fwd, 14); a.q.push([fwd, 6]); tap(a, B.J | fwd, 2); return 0; }
     if (r < .62) return B.SK; if (r < .78) return B.D | B.SK; if (r < .84 && M.sj) return B.D | B.J; if (r < .87 && f.qi >= 200) return B.U | B.SP; return fwd;
   }
-  if (r < (slow ? .14 : .28)) return B.D | B.SK; if (r < .34 && slow) return B.SK; if (r < .54 && f.qi >= 200) return B.U | B.SP; if (r < .8 && f.sta > 45) { a.q.push([fwd, 10]); tap(a, B.DASH | fwd, 6); return 0; }
-  a.q.push([fwd, 18]); return fwd;
+  if (r < (slow ? .14 : .28)) return B.D | B.SK; if (r < .34 && slow) return B.SK; if (r < .54 && f.qi >= 200) return B.U | B.SP; if (r < .84 && f.sta > 45) { a.q.push([fwd, dx > 400 ? 20 : 8]); tap(a, B.DASH | fwd, 6); if (dx > 330 && f.sta > 70) { a.q.push([fwd, 12]); tap(a, B.DASH | fwd, 4); } return 0; }
+  if (dx > 160 && dx < 420 && f.qi >= 150 && a.lv > 1 && r > .95) return (rnd(a) < .6 ? B.D : B.U) | B.DASH;
+  a.q.push([fwd, dx > 400 ? 34 : 16]); return fwd;
 }
 void PROJ; export type { Fighter };

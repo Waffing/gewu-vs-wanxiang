@@ -1,5 +1,5 @@
 import { B } from '../sim/types.ts';
-export const ACTS = ['上', '下', '左', '右', '普攻', '跳跃', '冲刺', '技能', '必杀', '反制'] as const;
+export const ACTS = ['上', '下', '左', '右', '攻击', '跳跃', '冲刺', '远攻', '必杀', '援助'] as const;
 export const BITS = [B.U, B.D, B.L, B.R, B.J, B.K, B.DASH, B.SK, B.SP, B.AS];
 export const KEYS1 = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI', 'KeyO'];
 export const KEYS2 = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6'];
@@ -22,8 +22,8 @@ export interface PadCfg { size: number; alpha: number; gap: number }
 interface Btn { id: string; label: string; bit: number; x: number; y: number; r: number; swipe?: boolean; el?: HTMLElement }
 /** Positions are in hundredths of the screen height from the lower right corner, on the arc of the right thumb. */
 const BTNS: Btn[] = [
-  { id: 'j', label: '普攻', bit: B.J, x: 17, y: 19, r: 11.4, swipe: true }, { id: 'k', label: '跳', bit: B.K, x: 40, y: 12.5, r: 8.6 }, { id: 'l', label: '冲刺', bit: B.DASH, x: 40, y: 32.5, r: 8.8 },
-  { id: 'u', label: '技能', bit: B.SK, x: 19, y: 43.5, r: 9.6, swipe: true }, { id: 'i', label: '必杀', bit: B.SP, x: 42, y: 53.5, r: 9.6, swipe: true }, { id: 'o', label: '反制', bit: B.AS, x: 9, y: 64, r: 7 }, { id: 't', label: '变身', bit: B.J | B.K, x: 25.5, y: 65.5, r: 7 },
+  { id: 'j', label: '攻击', bit: B.J, x: 17, y: 19, r: 11.4, swipe: true }, { id: 'k', label: '跳跃', bit: B.K, x: 40, y: 12.5, r: 8.6 }, { id: 'l', label: '冲刺', bit: B.DASH, x: 40, y: 32.5, r: 8.8 },
+  { id: 'u', label: '远攻', bit: B.SK, x: 19, y: 43.5, r: 9.6, swipe: true }, { id: 'i', label: '必杀', bit: B.SP, x: 42, y: 53.5, r: 9.6, swipe: true }, { id: 'o', label: '援助', bit: B.AS, x: 9.5, y: 64.5, r: 7.6 }, { id: 't', label: '变身', bit: B.J | B.K, x: 26.5, y: 66.5, r: 7 },
 ];
 export class Pad {
   el: HTMLElement; cfg: PadCfg; on = false; private pts = new Map<number, { b?: Btn; x: number; y: number; t: number; done?: boolean; ax?: number; ay?: number }>(); private pulse: { bits: number; n: number }[] = []; private base: HTMLElement; private knob: HTMLElement; private stick = 0; toLocal: (x: number, y: number) => [number, number, number, number] = (x, y) => [x, y, innerWidth, innerHeight]; onPause = () => 0 as unknown; onFirst = () => 0 as unknown;
@@ -55,6 +55,8 @@ export class Pad {
   private end(e: PointerEvent) { const p = this.pts.get(e.pointerId); if (!p) return; this.pts.delete(e.pointerId); if (!p.b) { this.stick = 0; this.home(); return; } p.b.el!.classList.remove('dn'); if (p.b.swipe && p.b.id !== 'j' && !p.done) this.pulse.push({ bits: p.b.bit, n: 3 }); }
   /** A held skill button fires after a short wait, so a swipe has time to show itself. */
   read(): number { const now = performance.now(); for (const p of this.pts.values()) if (p.b?.swipe && p.b.id !== 'j' && !p.done && now - p.t > 110) { p.done = true; this.pulse.push({ bits: p.b.bit, n: 3 }); } let v = this.stick; const q = this.pulse[0]; if (q) { if (q.bits & (B.U | B.D)) v &= ~(B.U | B.D); if (q.n > 0) v |= q.bits; if (--q.n < -1) this.pulse.shift(); } return v; }
-  /** Dims what the energy does not allow yet. */
-  state(qi: number, tr: boolean) { const s = (i: string, on: boolean) => BTNS.find((b) => b.id === i)!.el!.classList.toggle('off', !on); s('i', qi >= 100); s('o', qi >= 100); s('t', qi >= 100 && !tr); }
+  /** Dims what cannot be used yet. The assistant key turns into the escape key while its owner is being hit. */
+  state(qi: number, tr: boolean, aid: number, hurt: boolean) {
+    const s = (i: string, on: boolean) => { const e = BTNS.find((b) => b.id === i)!.el!; e.classList.toggle('off', !on); return e; }; s('i', qi >= 100); s('t', qi >= 100 && !tr); const o = s('o', hurt ? qi >= 100 : aid >= 1), t = hurt ? '脱身' : '援助', v = hurt ? '1' : aid.toFixed(2); if (o.dataset.t !== t) { o.dataset.t = t; o.firstElementChild!.textContent = t; o.classList.toggle('esc', hurt); } if (o.dataset.v !== v) { o.dataset.v = v; o.style.setProperty('--q', v); }
+  }
 }
