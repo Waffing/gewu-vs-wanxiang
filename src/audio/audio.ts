@@ -1,0 +1,72 @@
+/** All sound is synthesised here; there are no recordings. */
+import type { Ev } from '../sim/types.ts';
+type Ctx = AudioContext | OfflineAudioContext;
+export class Sound {
+  c: Ctx | null = null; sfx = .8; mus = .5; private out!: GainNode; private mg!: GainNode; private nz!: AudioBuffer; private last: Record<string, number> = {}; private timer = 0; private at = 0; private step = 0; private on = false; duck = 1;
+  /** Must be called from a tap or key press. */
+  unlock() { if (this.c) { if (this.c instanceof AudioContext && this.c.state !== 'running') void this.c.resume().catch(() => 0); return; } const K = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!K) return; try { this.attach(new K({ latencyHint: 'interactive' })); void (this.c as unknown as AudioContext).resume().catch(() => 0); if (this.on) { this.on = false; this.music(true); } } catch { this.c = null; } }
+  attach(c: Ctx) {
+    this.c = c; const l = c.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 3, v = Math.abs(x); cv[i] = Math.sign(x) * (v < .5 ? v : .5 + .45 * Math.tanh((v - .5) / .45)); } l.curve = cv; const pre = c.createGain(); pre.gain.value = 1 / 3; pre.connect(l); l.connect(c.destination); this.out = c.createGain(); this.out.gain.value = this.sfx * .7; this.out.connect(pre); this.mg = c.createGain(); this.mg.gain.value = this.mus * .34; this.mg.connect(pre);
+    this.nz = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.nz.getChannelData(0); let s = 1; for (let i = 0; i < d.length; i++) { s = (Math.imul(s, 48271) & 0x7fffffff) || 1; d[i] = s / 0x3fffffff - 1; }
+  }
+  volume(sfx: number, mus: number) { this.sfx = sfx; this.mus = mus; if (this.c) { this.out.gain.value = sfx * .7; this.mg.gain.value = mus * .34 * this.duck; } }
+  private env(v: number, a: number, d: number, t: number, to?: AudioNode) { const g = this.c!.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(v * .012, t + a + d); g.gain.linearRampToValueAtTime(0, t + a + d + .02); g.connect(to ?? this.out); return g; }
+  private tone(ty: OscillatorType, f0: number, f1: number, d: number, v: number, o: { a?: number; w?: number; to?: AudioNode; t?: number } = {}) { const c = this.c!, t = (o.t ?? c.currentTime) + (o.w ?? 0), q = c.createOscillator(); q.type = ty; q.frequency.setValueAtTime(f0, t); q.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); q.connect(this.env(v, o.a ?? .003, d, t, o.to)); q.start(t); q.stop(t + d + .06); }
+  private noise(ft: BiquadFilterType, f0: number, f1: number, d: number, v: number, o: { a?: number; w?: number; q?: number; to?: AudioNode; t?: number } = {}) { const c = this.c!, t = (o.t ?? c.currentTime) + (o.w ?? 0), s = c.createBufferSource(), f = c.createBiquadFilter(); s.buffer = this.nz; s.loop = true; f.type = ft; f.Q.value = o.q ?? 1; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d); s.connect(f); f.connect(this.env(v, o.a ?? .003, d, t, o.to)); s.start(t, (this.step * .137 + t * 3.7) % .9); s.stop(t + d + .06); }
+  play(n: string) {
+    const c = this.c; if (!c || this.sfx <= 0) return; if (c.currentTime - (this.last[n] ?? -1) < .045) return; this.last[n] = c.currentTime; const T = this.tone.bind(this), N = this.noise.bind(this);
+    switch (n) {
+      case 'swing': N('bandpass', 900, 3200, .11, .62, { a: .02, q: 1.4 }); break;
+      case 'swingH': N('bandpass', 420, 1700, .18, .84, { a: .035, q: 1.2 }); break;
+      case 'thrust': N('bandpass', 1800, 5200, .09, .56, { a: .01, q: 2 }); T('triangle', 1500, 2400, .06, .05); break;
+      case 'hitS': N('lowpass', 2600, 300, .09, .62); T('triangle', 210, 70, .11, .62); break;
+      case 'hitC': N('highpass', 2600, 5200, .06, .34); T('square', 1500, 720, .05, .10); T('triangle', 320, 95, .09, .46); break;
+      case 'hitH': N('lowpass', 1900, 160, .17, .78); T('sine', 170, 42, .22, .86); T('square', 420, 120, .06, .12); break;
+      case 'hitB': N('lowpass', 1500, 90, .36, .92); T('sine', 130, 30, .42, 1); T('sawtooth', 240, 45, .16, .20); N('highpass', 3800, 900, .12, .22); break;
+      case 'guard': T('square', 1250, 900, .05, .11); T('triangle', 640, 520, .10, .26); N('bandpass', 2600, 1700, .06, .24, { q: 3 }); break;
+      case 'break': T('square', 980, 160, .30, .18); N('highpass', 1600, 5600, .30, .42); T('triangle', 1960, 1200, .26, .22, { w: .03 }); T('triangle', 1480, 880, .28, .18, { w: .07 }); break;
+      case 'dash': N('bandpass', 700, 2600, .13, .66, { a: .015 }); break;
+      case 'jump': T('sine', 240, 470, .10, .16); N('bandpass', 700, 1300, .07, .12); break;
+      case 'land': N('lowpass', 500, 120, .08, .34); break;
+      case 'floor': N('lowpass', 700, 70, .20, .62); T('sine', 110, 40, .18, .5); break;
+      case 'phase': T('sine', 1100, 260, .20, .22); N('bandpass', 4200, 700, .20, .22, { q: 2 }); break;
+      case 'charge': T('sawtooth', 220, 880, .16, .07, { a: .05 }); T('sine', 440, 1760, .16, .12, { a: .05 }); break;
+      case 'prism': [1319, 1568, 1976, 2349, 2637].forEach((f, i) => T('triangle', f, f, .22, .12, { w: i * .022 })); N('highpass', 5200, 7800, .22, .10); break;
+      case 'well': T('sine', 330, 62, .50, .46, { a: .04 }); T('sine', 338, 58, .50, .26, { a: .04 }); N('lowpass', 900, 90, .40, .24, { a: .08 }); break;
+      case 'blast': N('lowpass', 2400, 160, .26, .70); T('sine', 180, 520, .16, .32); break;
+      case 'fall': T('sine', 900, 160, .22, .22); break;
+      case 'quake': N('lowpass', 620, 46, .52, 1); T('sine', 92, 27, .52, .92); N('bandpass', 1500, 500, .18, .30, { w: .03 }); break;
+      case 'roll': N('lowpass', 420, 260, .42, .44, { a: .04 }); T('triangle', 120, 80, .22, .24); break;
+      case 'wing': N('bandpass', 520, 1500, .16, .42, { a: .05 }); N('bandpass', 520, 1500, .16, .34, { a: .05, w: .16 }); T('sawtooth', 1250, 720, .22, .07, { w: .04 }); break;
+      case 'wave': N('lowpass', 320, 1700, .55, .52, { a: .28 }); N('bandpass', 1400, 500, .70, .30, { a: .10, w: .35 }); break;
+      case 'super': N('highpass', 900, 6200, .30, .28, { a: .10 }); [392, 587, 784, 1175].forEach((f, i) => T('sawtooth', f, f * 1.01, .34, .085, { w: .02 + i * .03 })); T('sine', 74, 38, .5, .74); break;
+      case 'trans': [294, 440, 587, 880, 1175].forEach((f, i) => T('square', f, f, .24, .075, { w: i * .045 })); N('lowpass', 2400, 160, .4, .4); break;
+      case 'burst': N('lowpass', 3200, 120, .4, .8); T('sine', 260, 48, .36, .62); T('triangle', 1175, 2349, .22, .16); break;
+      case 'tech': T('triangle', 700, 1400, .09, .18); break;
+      case 'deny': T('square', 170, 130, .10, .10); break;
+      case 'ui': T('triangle', 880, 1100, .06, .20); break;
+      case 'ok': T('triangle', 784, 784, .08, .22); T('triangle', 1175, 1175, .14, .22, { w: .06 }); break;
+      case 'ready': T('triangle', 587, 587, .20, .22); break;
+      case 'fight': T('sawtooth', 294, 588, .18, .12); [587, 880, 1175].forEach((f) => T('square', f, f, .32, .07, { w: .08 })); N('lowpass', 2600, 160, .34, .5, { w: .08 }); break;
+      case 'ko': T('sine', 150, 28, .9, 1); N('lowpass', 2600, 60, .85, .8); [880, 698, 587, 440].forEach((f, i) => T('triangle', f, f, .42, .14, { w: .12 + i * .13 })); break;
+      case 'win': [587, 740, 880, 1175, 880, 1175].forEach((f, i) => T('square', f, f, .26, .15, { w: i * .11 })); break;
+    }
+  }
+  event(e: Ev) {
+    const m: Record<string, string> = { guard: 'guard', break: 'break', armor: 'guard', dash: 'dash', jump: 'jump', jump2: 'jump', land: 'land', floor: 'floor', slam: 'quake', wallhit: 'floor', phase: 'phase', vanish: 'phase', burst: 'burst', tech: 'tech', deny: 'deny', super: 'super', trans: 'trans', untrans: 'phase', ready: 'ready', fight: 'fight', ko: 'ko', rock: 'floor' };
+    if (e.k === 'hit') this.play('hit' + e.s); else if (e.k === 'se') this.play(e.s!); else if (m[e.k]) this.play(m[e.k]);
+  }
+  /** An original eight-bar battle loop in D minor. */
+  music(on: boolean) { if (on === this.on) return; this.on = on; clearInterval(this.timer); if (!on || !this.c) return; this.step = 0; this.at = this.c.currentTime + .08; this.timer = window.setInterval(() => this.pump(), 60); }
+  pump(until = this.c!.currentTime + .22) {
+    if (!this.c || (this.c instanceof AudioContext && this.c.state !== 'running')) return; const S = 60 / 152 / 4; if (this.at < this.c.currentTime - .4) this.at = this.c.currentTime + .05;
+    for (; this.at < until; this.at += S, this.step++) { if (this.mus > 0) this.note(this.step % 128, this.at); }
+  }
+  private note(i: number, t: number) {
+    const o = { to: this.mg, t }, hz = (n: number) => 440 * 2 ** ((n - 69) / 12), bar = i >> 4, q = i & 15, root = [38, 38, 34, 36, 38, 41, 34, 33][bar], third = [3, 3, 4, 4, 3, 4, 4, 4][bar];
+    if (q % 2 === 0) { const b = root + [0, 0, 12, 0, 0, 12, 0, 7][q >> 1]; this.tone('sawtooth', hz(b), hz(b), .15, .24, o); this.tone('sine', hz(b), hz(b), .16, .34, o); }
+    if (q === 0 || q === 6 || q === 10) this.tone('sine', 150, 42, .15, .85, o); if (q === 4 || q === 12) { this.noise('bandpass', 1900, 1300, .13, .50, { ...o, q: .7 }); this.tone('triangle', 230, 130, .08, .28, o); } if (q % 2 === 0) this.noise('highpass', 7600, 8600, .035, q % 4 === 2 ? .16 : .08, o);
+    const ar = root + 24 + [0, third, 7, 12, 7, third, 12, 7][q & 7]; this.tone('triangle', hz(ar), hz(ar), .10, .13, o);
+    const L = ['2...5.7.9..7.5..', '2...5.7.C.9.7...', 'A...9.7.5...2...', '7...9.7.5.4.....', '2.2.5.7.9...C...', 'E..C..9.7...5...', 'A.9.7.5.7.5.2...', '1...4...7.9.4...'][bar][q]; if (L !== '.') { const n = 60 + parseInt(L, 16); this.tone('square', hz(n), hz(n), .24, .115, { ...o, a: .008 }); this.tone('square', hz(n) * 1.006, hz(n) * 1.006, .24, .06, { ...o, a: .008 }); }
+  }
+}

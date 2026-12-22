@@ -1,0 +1,18 @@
+{
+  "name": "gewu-vs-wanxiang",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && node --no-warnings tools/test.mjs && vite build",
+    "preview": "vite preview --host",
+    "test": "node --no-warnings tools/test.mjs",
+    "balance": "node --no-warnings tools/balance.mjs",
+    "art": "python3 art/build.py"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
