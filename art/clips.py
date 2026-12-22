@@ -8,7 +8,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'ass
 
 def build():
     out = {}
-    for c, table in [(c, t) for c, (_, t) in anims.CHARS.items()] + list(anims.AIDS.items()):
+    for c, table in list(anims.CHARS.items()) + list(anims.AIDS.items()):
         out[c] = {}
         for n, a in table.items():
             keys, prev = [], {}

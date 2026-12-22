@@ -3,7 +3,7 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-import anims, clips, fx, stage, portrait, ui
+import anims, clips, fx, fx2, stage, stage2, portrait, ui
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets')
 
@@ -37,15 +37,14 @@ def pack(name, frames, width=2048):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); meta = {}; clips.build()
-    for c, (cls, _) in anims.CHARS.items():                     # second colours for the portraits
-        alt = [[list(map(int, x)), list(map(int, y))] for k, v in cls.alt.items() for x, y in zip(cls.pal[k], v)]
-        meta[c] = dict(alt=alt + [[[int(v * .5) for v in cls.pal[k][0]], [int(v * .5) for v in v2[0]]] for k, v2 in cls.alt.items()])
+    for c in anims.CHARS: meta[c] = dict(alt=portrait.alt(c))       # second colours for the portraits
     fr, an = [], {}
-    for n, lst in fx.build().items(): an[n] = [len(fr), len(lst)]; fr += lst
+    for n, lst in {**fx.build(), **fx2.build2()}.items(): an[n] = [len(fr), len(lst)]; fr += lst
     f, size = pack('fx', fr); meta['fx'] = dict(size=size, frames=f, anims=an)
-    fr, an = [], {}
-    for n, im in stage.layers().items(): an[n] = len(fr); fr.append((np.array(im), 0, 0))
-    f, size = pack('stage1', fr, 1200); meta['stage1'] = dict(size=size, frames=f, names=an)
+    for name, make in (('stage1', stage.layers), ('stage2', stage2.hall), ('stage3', stage2.city)):
+        fr, an = [], {}
+        for n, im in make().items(): an[n] = len(fr); fr.append((np.array(im), 0, 0))
+        f, size = pack(name, fr, 1200); meta[name] = dict(size=size, frames=f, names=an)
     fr, an = [], {}
     for c in anims.CHARS:
         for k, im in portrait.make(c).items(): an[f'{c}_{k}'] = len(fr); fr.append((np.array(im), 0, 0))

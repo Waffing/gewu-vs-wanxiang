@@ -1,7 +1,7 @@
 /** Plain-data battle state: it can be copied, compared, replayed and sent over a wire. */
 export const B = { L: 1, R: 2, U: 4, D: 8, J: 16, K: 32, DASH: 64, SK: 128, SP: 256, AS: 512 } as const;
 export const BTN = [B.J, B.K, B.DASH, B.SK, B.SP, B.AS] as const;
-export type Level = 'S' | 'C' | 'H' | 'B';            // light, cold light, heavy, blast
+export type Level = 'S' | 'C' | 'E' | 'H' | 'B';      // light, cold light, electric, heavy, blast
 export interface Hit {
   t: [number, number]; box: [number, number, number, number];     // x (forward), y (up), w, h from the feet
   dmg: number; stun: number; kb: [number, number]; hs: number; lv: Level;
@@ -12,14 +12,31 @@ export interface Move {
   hits?: Hit[]; cancel?: number; chain?: string; cost?: number; frz?: [number, number];
   mot?: [number, number, number, number?][]; inv?: [number, number]; arm?: [number, number]; air?: boolean; toAir?: boolean;
   spawn?: [number, string, number, number][]; grav?: number; landLag?: number; slam?: number; fx?: [number, string, number, number, number?][]; se?: [number, string][]; hurt?: [number, number]; jc?: boolean; loopFrom?: number;
+  /** While the first kind of shot is out, this move becomes the second one. */ swap?: [string, string];
+  /** At a tick, turns one's own shot of a kind into another. */ boom?: [number, string, string];
+  /** Struck between these ticks, the fighter takes nothing and answers with the named move. */ ctr?: [number, number, string]; hidden?: boolean;
 }
 export interface ProjSpec {
   life: number; box: [number, number, number, number]; hit?: Omit<Hit, 't' | 'box'>; from?: number; to?: number; max: number; vx?: number; vy?: number; g?: number; roll?: boolean; home?: number; pull?: [number, number]; one?: boolean; sup?: boolean; ring?: number; aid?: boolean; solid?: boolean; last?: Partial<Hit>;
+  /** Stops this many enemy shots and bars the way on foot. */ wall?: number;
+  /** Flight time of a lobbed shot that is aimed at the foe. */ lob?: number;
+  /** Stays where it is put, untouched by other shots. */ still?: boolean;
+  /** Appears on the foe, no further away than this. */ onFoe?: number;
+  /** Bursts into another shot when it lands or strikes. */ burst?: string;
+  /** Until this tick, a foe that was hit is drawn to its middle. */ drag?: number;
 }
 export interface FighterDef {
   id: string; name: string; title: string; years: string; camp: 'gewu' | 'wanxiang'; field: string; note: string; color: string; color2: string;
-  speed: number; jump: number; weight: number; moves: Record<string, Move>; trans: { name: string; text: string };
+  speed: number; jump: number; weight: number; moves: Record<string, Move>; trans: { name: string; text: string; kind: 'shot' | 'armor' | 'free'; shot?: string; cd: number; dx?: number; dy?: number };
+  /** How the computer plays this fighter. */ ai: AiPlan;
   intro: string; win: string; fact: string; tips: string[];
+}
+/** [weight, keys]. Keys are written as on the keyboard: W S for up and down, F forward, R back, J K L U I O; a number holds them that long, a space starts the next press. */
+export type Pick = [number, string];
+export interface AiPlan {
+  heavy?: boolean; /** How long it waits between actions at each level, 1 is normal. */ pace: [number, number, number, number]; /** How much more or less often it opens with a choice at each level. */ lean?: Record<string, number[]>;
+  near: Pick[]; mid: Pick[]; far: Pick[]; /** What follows a move that hit. */ route: Record<string, Pick[]>; sup: Record<string, string>;
+  /** Sets off its own trap when the foe is this close to it. */ trap?: [string, string, number]; /** Answers a threat. */ ctr?: string; /** Answers a shot. */ wall?: string;
 }
 /** An assistant that a fighter calls in: it arrives, acts once and leaves. */
 export interface AidDef { id: string; name: string; title: string; years: string; field: string; color: string; act: string; text: string; fact: string; n: number; dx: number; spawn: [number, string, number, number][]; fx?: [number, string, number, number, number?][]; se?: [number, string][] }
@@ -27,7 +44,7 @@ export interface Aid { t: number; x: number; y: number; face: 1 | -1 }
 export interface Plat { x0: number; x1: number; y: number }
 export type State = 'intro' | 'idle' | 'run' | 'air' | 'land' | 'dash' | 'guard' | 'guardhit' | 'move' | 'hurt' | 'fly' | 'bounce' | 'lie' | 'getup' | 'tech' | 'stun' | 'burst' | 'phase' | 'trans' | 'win' | 'ko';
 export interface Fighter {
-  i: 0 | 1; id: string; x: number; y: number; vx: number; vy: number; face: 1 | -1; st: State; t: number; mv: string; an: string; at: number;
+  i: 0 | 1; id: string; max: number; atk: number; x: number; y: number; vx: number; vy: number; face: 1 | -1; st: State; t: number; mv: string; an: string; at: number;
   hp: number; red: number; qi: number; sta: number; stCd: number; tired: boolean; jumps: number; adash: number; airUse: number;
   hs: number; stun: number; inv: number; plat: boolean; dropT: number; hits: number[]; con: number; next: string;
   cN: number; cD: number; cSup: boolean; cT: number; cUse: string[]; cLast: string; safe: boolean; hard: boolean; float: number; bnc: number; gface: number;
@@ -37,5 +54,10 @@ export interface Fighter {
 export interface Proj { id: number; k: string; o: 0 | 1; x: number; y: number; vx: number; vy: number; face: 1 | -1; t: number; n: number; last: number; a: number; tx: number; ty: number; dead: number; dmg: number }
 export interface Ev { k: string; x?: number; y?: number; i?: number; s?: string; v?: number; f?: number; d?: number; r?: number }
 export type Phase = 'intro' | 'fight' | 'ko' | 'over';
-export interface Rules { rounds: number; time: number; train?: boolean; inf?: boolean }
-export interface World { t: number; ph: Phase; pt: number; time: number; round: number; f: [Fighter, Fighter]; pr: Proj[]; nid: number; frz: number; slow: boolean; by: number; ev: Ev[]; rules: Rules; winner: number; last: number }
+export interface MapDef { id: string; name: string; plats: Plat[] }
+/** hp and atk scale one side; ever keeps it transformed; dark draws it as a shadow. */
+export interface Side { hp?: number; atk?: number; ever?: boolean; dark?: boolean }
+export interface Rules { rounds: number; time: number; train?: boolean; inf?: boolean; map?: string; team?: [string[], string[]]; side?: [Side, Side]; heal?: number }
+/** Members fight one after another; at is the one on stage. */
+export interface Team { ids: string[]; at: number }
+export interface World { t: number; ph: Phase; pt: number; time: number; round: number; f: [Fighter, Fighter]; pr: Proj[]; nid: number; frz: number; slow: boolean; by: number; ev: Ev[]; rules: Rules; winner: number; last: number; map: string; team: [Team, Team] | null }

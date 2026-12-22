@@ -1,22 +1,20 @@
-"""Large busts: super cut-in, character select and the HUD icon."""
-import math
-import numpy as np
+"""Large busts: super cut-in, character select and the HUD icon. The body comes from the live model, the face is painted here."""
+import json, math, os, subprocess, tempfile
 from PIL import Image, ImageDraw
-from rig import Canvas, Anim, rz
-from chars import Newton, Anning, NS, AS
 
-PW, PH = 200, 150
+PW, PH = 200, 150; HERE = os.path.dirname(os.path.abspath(__file__)); TMP = tempfile.mkdtemp()
+subprocess.run(['node', '--no-warnings', os.path.join(HERE, 'bust.mjs'), TMP], check=True); INFO = json.load(open(os.path.join(TMP, 'info.json')))
+rgb = lambda v: (v & 255, v >> 8 & 255, v >> 16 & 255)
 
 
-def bust(cls, stance, pose, iris, brow, lash, mood, k=4.1, cx=84, cy=66, vx=5):
-    r = cls(); an = Anim({**stance, **pose, 'vx': vx}, 60, [(0, {})]); J = r.joints(an.at(0)); r.reset(J)
-    for _ in range(70): r.step(J)
-    hd = J['hd']; c = Canvas(PW, PH, cx - hd[0] * k, cy + hd[1] * k, k); img = Image.fromarray(r.draw(J, c)); d = ImageDraw.Draw(img)
-    A = -J['ha'] + J['rot']
-    q = lambda u, v: tuple((lambda p: (p[0] * k + c.ox, c.oy - p[1] * k))(hd + rz((u, v, 0), A)))
+def rot(u, v, a): a = math.radians(a); return u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)
+
+
+def bust(name, iris, brow, lash, mood):
+    I = INFO[name]; img = Image.frombytes('RGBA', (PW, PH), open(os.path.join(TMP, f"{name}_{'cut' if mood == 'a' else 'sel'}.raw"), 'rb').read()); d = ImageDraw.Draw(img); hd, k = I['hd'], I['k']; A = I['a']; sh = rgb(I['skin'])
+    q = lambda u, v: (lambda p: ((hd[0] + p[0]) * k + I['ox'], I['oy'] - (hd[1] + p[1]) * k))(rot(u, v, A))
     P = lambda pts, col: d.polygon([q(*p) for p in pts], fill=col)
     K, Wt = (30, 22, 44), (252, 250, 246); dark = tuple(int(v * .55) for v in iris); lite = tuple(min(255, int(v * .5 + 140)) for v in iris)
-    sh = r.pal[2][0]
     sq = {'a': .0, 's': .5, 'n': .15}[mood]
     for x0, w, s in ((.1, 3.5, 1), (4.9, 2.5, 1)):                     # near eye, far eye (3/4 view)
         x1 = x0 + w; t = 2.5 - sq; b = -1.5 + sq * .4
@@ -35,18 +33,18 @@ def bust(cls, stance, pose, iris, brow, lash, mood, k=4.1, cx=84, cy=66, vx=5):
     return img
 
 
-CUT = {'newton': (Newton, NS, dict(lean=10, yaw=46, nh=(21, -3, 14), w=64, fh=(-14, 2, -9)), (72, 138, 232), (120, 124, 166), (44, 40, 78)),
-       'anning': (Anning, AS, dict(lean=8, yaw=44, nh=(24, -5, 13), fh=(8, -15, 4), w=62, pull=-16), (54, 170, 116), (126, 46, 28), (72, 26, 30))}
+CUT = {'newton': ((72, 138, 232), (120, 124, 166), (44, 40, 78)), 'anning': ((54, 170, 116), (126, 46, 28), (72, 26, 30)), 'faraday': ((236, 146, 44), (94, 52, 38), (56, 30, 32)), 'mozi': ((164, 102, 46), (44, 38, 56), (24, 20, 34))}
 
 
-def make(name):
-    cls, st, pose, iris, brow, lash = CUT[name]
-    return {'cut': bust(cls, st, pose, iris, brow, lash, 'a', vx=8), 'sel': bust(cls, st, pose, iris, brow, lash, 's', vx=2)}
+def make(name): return {'cut': bust(name, *CUT[name], 'a'), 'sel': bust(name, *CUT[name], 's')}
+
+
+def alt(name): return [[list(rgb(a)), list(rgb(b))] for a, b in INFO[name]['swap']]
 
 
 if __name__ == '__main__':
-    import os, tempfile
-    s = Image.new('RGBA', (PW * 2, PH * 2), (92, 116, 150, 255))
+    import sys
+    s = Image.new('RGBA', (PW * 2, PH * len(CUT)), (92, 116, 150, 255))
     for i, n in enumerate(CUT):
         m = make(n); s.alpha_composite(m['cut'], (0, i * PH)); s.alpha_composite(m['sel'], (PW, i * PH))
-    s.resize((PW * 6, PH * 6), 0).save(os.path.join(tempfile.gettempdir(), 'port.png'))
+    s.resize((PW * 5, PH * len(CUT) * 5 // 2), 0).save(sys.argv[1])
