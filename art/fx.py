@@ -234,10 +234,11 @@ def build():
 
 
 if __name__ == '__main__':
+    import os, tempfile
     B = build(); x = y = hh = 0; s = Image.new('RGBA', (1500, 2200), (84, 104, 134, 255))
     for n, fr in B.items():
         for im, ox, oy in (fr if len(fr) < 9 and im.shape[1] < 240 else fr[::3]) if (im := fr[0][0]) is not None else ():
             h, w = im.shape[:2]
             if x + w > 1500: x, y, hh = 0, y + hh, 0
             s.alpha_composite(Image.fromarray(im), (x, y)); x += w; hh = max(hh, h)
-    s.crop((0, 0, 1500, y + hh)).save('/tmp/claude-0/s/764751441788/scratchpad/fx.png'); print(y + hh)
+    s.crop((0, 0, 1500, y + hh)).save(os.path.join(tempfile.gettempdir(), 'fx.png')); print(y + hh)

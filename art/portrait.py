@@ -45,7 +45,8 @@ def make(name):
 
 
 if __name__ == '__main__':
+    import os, tempfile
     s = Image.new('RGBA', (PW * 2, PH * 2), (92, 116, 150, 255))
     for i, n in enumerate(CUT):
         m = make(n); s.alpha_composite(m['cut'], (0, i * PH)); s.alpha_composite(m['sel'], (PW, i * PH))
-    s.resize((PW * 6, PH * 6), 0).save('/tmp/claude-0/s/764751441788/scratchpad/port.png')
+    s.resize((PW * 6, PH * 6), 0).save(os.path.join(tempfile.gettempdir(), 'port.png'))

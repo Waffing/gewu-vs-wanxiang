@@ -85,7 +85,8 @@ def build():
 
 
 if __name__ == '__main__':
+    import os, tempfile
     B = build(); s = Image.new('RGBA', (530, 240), (92, 140, 190, 255)); x = 0; s.alpha_composite(B['logo'], (0, 0))
     for n, im in B.items():
         if n != 'logo': s.alpha_composite(im, (x % 520, 122 + (x // 520) * 52)); x += im.width + 2
-    s.resize((1060, 480), 0).save('/tmp/claude-0/s/764751441788/scratchpad/ui.png')
+    s.resize((1060, 480), 0).save(os.path.join(tempfile.gettempdir(), 'ui.png'))
