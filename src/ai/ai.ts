@@ -44,6 +44,8 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
   if (!['idle', 'run', 'air', 'land', 'guard', 'dash'].includes(f.st)) return 0;
   if (f.aq >= AID_MAX && !f.aid && f.st !== 'guard' && o.st !== 'lie' && o.st !== 'getup' && rnd(a) < .05 * p.move && Math.abs(dy) < 60 && (f.help === 'volta' ? dx < 165 && dx > 30 : f.help === 'darwin' ? dx > 110 && dx < 520 : dx < 240)) return B.AS | (f.help === 'copernicus' ? 0 : fwd);
   if (mine && ground && a.lv > 0 && Math.abs(o.x - mine.x) < T.trap![2] && o.inv <= 0 && o.y < 90 && o.st !== 'lie' && o.st !== 'guard' && rnd(a) < .16 * p.move) return press(T.trap![1]);
+  // Buried toads near the opponent: shake the ground.
+  if (T.boom && ground && a.lv > 0 && f.qi >= 100 && o.y < 60 && o.inv <= 0 && o.st !== 'guard' && rnd(a) < .035 * p.super && w.pr.some((q) => q.o === i && !q.dead && q.k === T.boom && q.t > 16 && Math.abs(q.x - o.x) < 95)) return press('I');
   // Platforms: go up after the opponent, or drop back down.
   if (o.plat && dy > 50 && dx < 300 && ground && o.st !== 'fly' && rnd(a) < .12 * p.move) { a.q.push([B.K | (dx > 60 ? fwd : 0), 2], [dx > 60 ? fwd : 0, 16]); if (dy > 80) a.q.push([B.K | (dx > 60 ? fwd : 0), 2]); return dx > 60 ? fwd : 0; }
   if (f.plat && dy < -50 && rnd(a) < .1 * p.move) return B.D | B.K;
@@ -62,7 +64,7 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
     if (f.qi >= 300 && !f.tr && a.lv > 0 && rnd(a) < .01) return B.J | B.K; if (dx < 70) return rnd(a) < .3 ? back : 0; if (dx > 130) return fwd;
     if (ground && a.wait <= 0 && !mine && rnd(a) < .05 * p.move) { a.wait = 60; return B.D | B.SK; } return 0;
   }
-  if (!ground) { if (dx < 74 && Math.abs(dy) < 70 && rnd(a) < .25 * p.move) return B.J; if (dy < -40 && dx < 110 && rnd(a) < .06 * p.move) return B.SK; return dx > 60 ? fwd : 0; }
+  if (!ground) { if (FIGHTERS[f.id].glide && f.vy < 0 && f.jumps <= 0 && dx > 84 && f.y > 30 && f.mid % 3) return B.K | fwd; if (dx < 74 && Math.abs(dy) < 70 && rnd(a) < .25 * p.move) return B.J; if (dy < -40 && dx < 110 && rnd(a) < .06 * p.move) return B.SK; return dx > 60 ? fwd : 0; }
   // Punish recovery.
   const open = (om && o.t > (om.hits?.at(-1)?.t[1] ?? om.cancel ?? 20) + 2 && !(om.ctr && o.t <= om.ctr[1])) || o.st === 'stun' || (o.st === 'land' && o.hs > 4);
   if (open && a.wait < 14 && rnd(a) < p.anti) { a.wait = p.wait; if (dx < 66) return o.st === 'stun' && f.qi >= 300 && rnd(a) < .3 ? B.D | B.SP : B.J; if (dx < 170) return B.DASH | fwd; }

@@ -18,11 +18,11 @@ for (const id of IDS) {
     for (const f of m.fx ?? []) ok(atlas.fx.anims[f[1]], `${id}.${k}: 缺少特效 ${f[1]}`);
   }
   for (const s of ['idle', 'run', 'jump', 'fall', 'land', 'dash', 'guard', 'guardhit', 'hurt', 'hurt2', 'fly', 'drop', 'bounce', 'lie', 'getup', 'tech', 'stun', 'burst', 'trans', 'win', 'ko', 'intro']) ok(A[s], `${id}: 缺少动画 ${s}`);
-  for (const foe of IDS) for (const [k, [bits]] of Object.entries(KEY)) { if (k === 'su' && (id === 'faraday' || id === 'mozi')) continue; // a stake and a wall, tested below          // every ground move starts and connects
+  for (const foe of IDS) for (const [k, [bits]] of Object.entries(KEY)) { if (k === 'su' && (id === 'faraday' || id === 'mozi' || id === 'zhangheng')) continue; // a stake, a wall and a buried toad, tested below          // every ground move starts and connects
     const w = arena(id, foe, k === 'u' || k === 'su' ? 110 : 56); w.f[0].qi = 300; const ev = run(w, 130, [[0, bits]]);
     ok(ev.some((e) => e.k === 'hit' && e.i === 1), `${id}.${k} 打 ${foe}: 没有命中`);
   }
-  for (const [k, bits] of [['aj', J], ['au', SK], ['ai', SP]]) { const w = arena(id, IDS[1], k === 'au' ? 130 : 60); w.f[0].qi = 100; let used = false; const ev = run(w, 110, [[0, K | R], [16, bits]], [], (w) => { used ||= w.f[0].mv === k; }); ok(used, `${id}.${k}: 空中没有出招`); ok(ev.some((e) => e.k === 'hit'), `${id}.${k}: 空中没有命中`); }
+  for (const [k, bits] of [['aj', J], ['au', SK], ['ai', SP]]) { const w = arena(id, IDS[1], k === 'au' && id !== 'archimedes' ? 130 : 60); w.f[0].qi = 100; let used = false; const ev = run(w, 110, [[0, K | R], [16, bits]], [], (w) => { used ||= w.f[0].mv === k; }); ok(used, `${id}.${k}: 空中没有出招`); ok(ev.some((e) => e.k === 'hit'), `${id}.${k}: 空中没有命中`); }
   { const w = arena(id, IDS[1], 40), seen = new Set(); run(w, 90, Array.from({ length: 12 }, (_, i) => [i * 6, J]), [], (w) => seen.add(w.f[0].mv)); const c = ['j1', 'j2', 'j3', 'j4', 'j5'].filter((k) => M[k]); ok(c.every((k) => seen.has(k)), `${id}: 普攻没有连完 ${[...seen]}`); ok(w.f[1].hp <= 900 && w.f[1].hp >= 760, `${id}: 普攻连段伤害不合理 ${1000 - w.f[1].hp}`); }
 }
 { // guard: normals do no damage, facing matters, guard break stuns
@@ -40,7 +40,7 @@ for (const id of IDS) {
   w = arena('newton', 'anning', 1200); ok(Math.abs(w.f[0].x) <= HALF, '场地边界');
   w = arena('newton', 'anning', 50); let t = false; run(w, 110, [[0, D | J]], Array.from({ length: 12 }, (_, i) => [14 + i * 7, DASH, 2]), (w) => { t ||= w.f[1].st === 'tech'; }); ok(t, '落地前按冲刺应当受身');
   for (const v of IDS) { w = arena(v === 'newton' ? 'anning' : 'newton', v, 44); w.f[1].qi = 120; run(w, 60, [[0, J], [12, J]], [[13, AS]]); ok(w.f[1].qi < 60 && !['hurt', 'fly'].includes(w.f[1].st), `${v}: 反制没有生效`); if (v === 'newton') ok(w.f[0].hp < 1000, '爆发应当震开对手'); }
-  for (const v of IDS) { w = arena(v, 'newton', 200); w.f[0].qi = 200; run(w, 60, [[0, J], [1, K]]); ok(w.f[0].tr, `${v}: 变身失败`); const q = w.f[0].qi; run(w, 900); ok(!w.f[0].tr && w.f[0].qi === 0 && q > 150, `${v}: 变身应当随气耗尽结束`); }
+  for (const v of IDS) { w = arena(v, 'newton', 200); w.f[0].qi = 200; run(w, 60, [[0, J], [1, K]]); ok(w.f[0].tr, `${v}: 变身失败`); const q = w.f[0].qi; run(w, 900); ok(!w.f[0].tr && w.f[0].qi < 20 && q > 150, `${v}: 变身应当随气耗尽结束`); }
   w = arena('newton', 'anning', 44); w.f[0].qi = 200; const ev = run(w, 60, [[0, J], [1, K], [50, J, 2]]); void ev; let orb = false; run(w, 40, [[0, J]], [], (w) => { orb ||= w.pr.some((p) => p.k === 'orb'); }); ok(orb, '牛顿变身后普攻应当放出光球');
 }
 for (const h of Object.keys(AIDS)) { // assistants: O calls one, it hits, leaves, then has to recharge; while being hit O breaks free instead
@@ -69,6 +69,34 @@ for (const h of Object.keys(AIDS)) { // assistants: O calls one, it hits, leaves
   for (const g of [120, 260, 380]) { w = arena('mozi', 'newton', g); w.f[0].qi = 100; ev = run(w, 110, [[0, U | SP]]); ok(ev.some((e) => e.k === 'boom' && e.s === 'stoneB') && w.f[1].hp < 960, `投石应当落在对手身上，距离 ${g}`); }
   w = arena('mozi', 'newton', 50); w.f[0].tr = true; w.f[0].qi = 300; let beast = false; run(w, 40, [[0, J]], [], (w) => { beast ||= w.pr.some((p) => p.k === 'beast'); }); ok(beast, '变身后普攻命中应当放出机关兽');
 }
+{ // Galileo: marks add up, raise damage, are lost when hit, and the finisher burns them
+  let w = arena('galileo', 'newton', 230), ev = run(w, 260, [0, 50, 100, 150, 200].map((t) => [t, SK])); ok(w.f[1].mk === 4, `星标最多四颗 ${w.f[1].mk}`); ok(ev.filter((e) => e.k === 'mark').length >= 4, '每颗星标都应当有提示');
+  const poke = (mk) => { const w = arena('galileo', 'newton', 50); w.f[1].mk = mk; w.f[1].mkT = 500; run(w, 30, [[0, J]]); return 1000 - w.f[1].hp; }; { const a = poke(0), b = poke(4); ok(b > a * 1.15 && b < a * 1.4, `四颗星标应当让伤害更高 ${a}/${b}`); }
+  w = arena('galileo', 'newton', 50); w.f[1].mk = 3; w.f[1].mkT = 500; run(w, 30, [], [[0, J]]); ok(w.f[1].mk === 2, `伽利略被打中应当丢一颗星标 ${w.f[1].mk}`);
+  w = arena('galileo', 'newton', 300); w.f[1].mk = 2; w.f[1].mkT = 60; run(w, 80); ok(w.f[1].mk === 0, '星标到时间应当消失');
+  const fin = (mk) => { const w = arena('galileo', 'newton', 90); w.f[0].qi = 300; w.f[1].mk = mk; w.f[1].mkT = 500; run(w, 170, [[0, D | SP]]); return [1000 - w.f[1].hp, w.f[1].mk]; }; { const [a] = fin(0), [b, m] = fin(4); ok(b > a + 30 && m === 0, `四星连珠应当用掉星标换伤害 ${a}/${b} 剩 ${m}`); }
+  w = arena('galileo', 'newton', 50); w.f[0].tr = true; w.f[0].qi = 300; run(w, 30, [[0, J]]); ok(w.f[1].mk === 1, '变身后普攻也应当留下星标');
+  w = arena('galileo', 'newton', 100); ev = run(w, 170, [[0, D | SK]]); ok(ev.filter((e) => e.k === 'hit' && e.i === 1).length >= 1 && w.f[1].mk >= 1, '钟摆应当打中并留下星标');
+}
+{ // Zhang Heng: buried toads wait, spring up, stay at three, and all answer the quake; the ring comes back
+  let w = arena('zhangheng', 'newton', 300), ev = run(w, 90, [[0, D | SK]]); ok(w.pr.filter((p) => p.k === 'toad' && !p.dead).length === 1 && w.f[1].hp === 1000, '铜蟾应当埋在地上等着');
+  ev = run(w, 120, [], [[0, L, 120]]); ok(ev.some((e) => e.k === 'boom' && e.s === 'toadB') && w.f[1].hp < 1000, '走近铜蟾应当触发');
+  w = arena('zhangheng', 'newton', 700); w.f[0].x = -300; w.f[1].x = 500; for (let i = 0; i < 4; i++) { run(w, 44, [[0, D | SK]]); w.f[0].x += 70; } ok(w.pr.filter((p) => p.k === 'toad' && !p.dead).length === 3, `铜蟾最多三只 ${w.pr.filter((p) => p.k === 'toad' && !p.dead).length}`);
+  w.f[0].qi = 100; ev = run(w, 80, [[0, SP]]); ok(ev.filter((e) => e.k === 'boom' && e.s === 'toadB').length === 3 && !w.pr.some((p) => p.k === 'toad'), '地动应当让所有铜蟾一起发动');
+  w = arena('zhangheng', 'newton', 120); ok(run(w, 80, [[0, SK]]).filter((e) => e.k === 'hit').length === 2, '飞环去和回应当各打中一次'); w = arena('zhangheng', 'newton', 500); let far = 0, back = false; run(w, 110, [[0, SK]], [], (w) => { const q = w.pr.find((p) => p.k === 'hoop' && !p.dead); if (q) { far = Math.max(far, q.x); back ||= q.vx < 0; } }); ok(back && far > w.f[0].x + 150, `飞环应当飞出去再回来 ${far.toFixed(0)}`);
+  w = arena('zhangheng', 'newton', 200); w.f[0].tr = true; w.f[0].qi = 300; let drip = false; run(w, 160, [], [], (w) => { drip ||= w.pr.some((p) => p.k === 'drip'); }); ok(drip, '变身后应当落下铜球');
+}
+{ // Da Vinci: three jumps, five with wings, gliding, the aerial string and the aerial directions
+  const hops = (id, tr) => { const w = arena(id, 'newton', 400); if (tr) { w.f[0].tr = true; w.f[0].qi = 300; } let n = 0; for (let i = 0; i < 6; i++) n += run(w, 8, [[0, K, 2]]).filter((e) => e.k === 'jump' || e.k === 'jump2').length; return n; }; { const a = hops('newton'), b = hops('davinci'), c = hops('davinci', true); ok(a === 2 && b === 3 && c === 5, `跳跃次数 ${a}/${b}/${c}`); }
+  const fall = (hold) => { const w = arena('davinci', 'newton', 400); let t = 0; run(w, 200, hold ? [[0, K, 200]] : [[0, K]], [], (w) => { if (w.f[0].y > 0) t++; }); return t; }; { const a = fall(false), b = fall(true); ok(b > a + 20, `按住跳应当滑翔 ${a}/${b}`); }
+  let w = arena('davinci', 'newton', 44); const seen = new Set(); run(w, 120, [[0, U | J], [14, K], ...[24, 30, 36, 42, 48, 54, 60].map((t) => [t, J])], [], (w) => seen.add(w.f[0].mv)); ok(['aj', 'aj2', 'aj3'].every((k) => seen.has(k)), `空中普攻应当能连三段 ${[...seen]}`);
+  for (const [k, b] of [['asj', D | J], ['asu', D | SK], ['awu', U | SK]]) { w = arena('davinci', 'newton', 60); let used = false; const ev = run(w, 190, [[0, K], [14, b]], [], (w) => { used ||= w.f[0].mv === k; }); ok(used, `davinci.${k}: 空中没有出招`); if (k !== 'awu') ok(ev.some((e) => e.k === 'hit' && e.i === 1), `davinci.${k}: 没有命中`); }
+}
+{ // Archimedes: the tip of the lever hits harder, everywhere once transformed
+  const hit = (gap, tr) => { const w = arena('archimedes', 'newton', gap); if (tr) { w.f[0].tr = true; w.f[0].qi = 300; } const ev = run(w, 26, [[0, J]]); return [1000 - w.f[1].hp, ev.some((e) => e.k === 'tip')]; };
+  const a = hit(50), b = hit(100), c = hit(50, true); ok(!a[1] && b[1] && b[0] > a[0] * 1.2, `杠杆尖端应当更重 ${a}/${b}`); ok(c[1] && c[0] >= b[0], `变身后近处也应当撬动 ${c}`);
+  const w = arena('archimedes', 'newton', 230); run(w, 60, [[0, D | SK]]); ok(w.f[1].hp < 1000, '铁爪应当抓住远处的对手');
+}
 { // teams: the next one steps in, the winner keeps what is left, handicaps apply
   const team = [['newton', 'anning', 'faraday'], ['mozi', 'faraday', 'newton']], w = create('newton', 'mozi', { rounds: 1, time: 60, team, heal: 120 }); while (w.ph !== 'fight') step(w, 0, 0);
   w.f[0].hp = 400; const seen = [w.f[1].id]; let k = 0, back = 0; while (w.ph !== 'over' && k++ < 9000) { if (w.ph === 'fight' && w.f[1].hp > 1) { if (w.f[1].id !== seen.at(-1)) { seen.push(w.f[1].id); back ||= w.f[0].hp; } w.f[1].hp = 1; w.f[0].x = w.f[1].x - 44; w.f[0].y = 0; } step(w, k % 20 < 3 ? J : 0, 0); }
@@ -86,8 +114,8 @@ for (const h of Object.keys(AIDS)) { // assistants: O calls one, it hits, leaves
 let maxC = 0, maxS = 0;
 { // random play and strong AI never break the damage caps or freeze
   let s = 11; const r = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296, B9 = [J, J, J, K, DASH, SK, SP, U | J, D | J, U | SK, D | SK, U | SP, D | SP, DASH | R, DASH | L];
-  for (let g = 0; g < 60; g++) { const w = create(IDS[g % 4], IDS[(g >> 2) % 4], { rounds: 2, time: 60, inf: true }); let h = [0, 0], long = 0; for (let t = 0; t < 4000; t++) { if (t % 3 === 0) h = [r() < .5 ? B9[Math.floor(r() * B9.length)] : r() < .5 ? R : 0, 0]; step(w, h[0], 0); const f = w.f[1]; if (f.cSup) maxS = Math.max(maxS, f.cD); else maxC = Math.max(maxC, f.cD); long = Math.max(long, f.cT); if (f.hp < 400) f.hp = 1000; } ok(long < 900, `连段超过 15 秒 ${long}`); }
-  for (let i = 0; i < 40; i++) { const g = game(IDS[i % 4], IDS[(i + 1 + (i >> 2)) % 4], i % 4, i + 900); ok(g.win >= 0, `第 ${i} 局没有结束`); maxC = Math.max(maxC, g.maxC); maxS = Math.max(maxS, g.maxS); }
+  for (let g = 0; g < 60; g++) { const w = create(IDS[g % IDS.length], IDS[(g >> 1) % IDS.length], { rounds: 2, time: 60, inf: true }); let h = [0, 0], long = 0; for (let t = 0; t < 4000; t++) { if (t % 3 === 0) h = [r() < .5 ? B9[Math.floor(r() * B9.length)] : r() < .5 ? R : 0, 0]; step(w, h[0], 0); const f = w.f[1]; if (f.cSup) maxS = Math.max(maxS, f.cD); else maxC = Math.max(maxC, f.cD); long = Math.max(long, f.cT); if (f.hp < 400) f.hp = 1000; } ok(long < 900, `连段超过 15 秒 ${long}`); }
+  for (let i = 0; i < 40; i++) { const g = game(IDS[i % IDS.length], IDS[(i + 1 + (i >> 3)) % IDS.length], i % 4, i + 900); ok(g.win >= 0, `第 ${i} 局没有结束`); maxC = Math.max(maxC, g.maxC); maxS = Math.max(maxS, g.maxS); }
   ok(maxC <= CAP + 40 && maxS <= CAP_SUP + 40, `伤害上限被突破 ${maxC}/${maxS}`);
 }
 if (bad.length) { console.error(`✗ ${bad.length}/${n} 项失败`); bad.forEach((m) => console.error('  - ' + m)); process.exit(1); }

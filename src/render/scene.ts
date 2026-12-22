@@ -5,9 +5,10 @@ import type { Assets } from './assets.ts';
 import type { Body } from './body/actor.ts';
 import { Figure, bust } from './figure.ts';
 import type { Gl, Tex } from './gl.ts';
+import { SHOT, lifeOf } from './shots.ts';
 import { STAGES } from './stages.ts';
 
-interface Fx { a: string; x: number; y: number; t: number; d: number; f: number; r?: number; s?: number; vx?: number; vy?: number; g?: number; back?: boolean; tint?: number[]; mix?: number[]; al?: number; add?: boolean; follow?: Fighter; ox?: number; oy?: number; fr?: number; spin?: number; life?: number }
+interface Fx { a: string; x: number; y: number; t: number; d: number; f: number; r?: number; s?: number; vx?: number; vy?: number; g?: number; back?: boolean; tint?: number[]; mix?: number[]; al?: number; add?: boolean; follow?: Fighter; ox?: number; oy?: number; fr?: number; spin?: number; life?: number; /** Goes away when its maker leaves this move. */ mv?: string }
 export interface Look { fx: number; shake: number; boxes: boolean; touch: boolean; safe: [number, number, number, number]; pre: [string, string]; post: [string, string]; train: boolean; hud: boolean; half: boolean; key: string }
 /** A character posing on the select screen, with a little programme of moves. */
 interface Poser { id: string; fig: Figure; b: Body; x: number; q: [string, string, number][]; left: number; wait: number; k: number; back: boolean; dark: boolean; in: number }
@@ -18,17 +19,24 @@ const SHOWS: Record<string, [string, string, number][][]> = {
   anning: [[['move', 'j1', 13], ['move', 'j2', 13], ['move', 'j3', 42]], [['move', 'wj', 40]], [['win', 'win', 120]], [['move', 'sj', 48]]],
   faraday: [[['move', 'j1', 9], ['move', 'j2', 9], ['move', 'j3', 10], ['move', 'j4', 14], ['move', 'j5', 38]], [['move', 'wj', 38]], [['win', 'win', 120]], [['move', 'u', 38]]],
   mozi: [[['move', 'j1', 13], ['move', 'j2', 13], ['move', 'j3', 30]], [['move', 'u', 44]], [['win', 'win', 120]], [['move', 'sj', 42]]],
+  galileo: [[['move', 'j1', 10], ['move', 'j2', 10], ['move', 'j3', 16], ['move', 'j4', 36]], [['move', 'wj', 38]], [['win', 'win', 120]], [['move', 'u', 36]]],
+  zhangheng: [[['move', 'j1', 11], ['move', 'j2', 11], ['move', 'j3', 13], ['move', 'j4', 38]], [['move', 'u', 42]], [['win', 'win', 120]], [['move', 'sj', 38]]],
+  davinci: [[['move', 'j1', 9], ['move', 'j2', 9], ['move', 'j3', 14], ['move', 'j4', 36]], [['move', 'wj', 36]], [['win', 'win', 120]], [['move', 'u', 38]]],
+  archimedes: [[['move', 'j1', 13], ['move', 'j2', 13], ['move', 'j3', 16], ['move', 'j4', 43]], [['move', 'wj', 41]], [['win', 'win', 120]], [['move', 'sj', 44]]],
   volta: [[['aid', 'call', 78]]], darwin: [[['aid', 'call', 78]]], copernicus: [[['aid', 'call', 78]]],
 };
 
 /** What sets a fighter apart on screen: energy flask, the blow struck when a match is chosen, what circles it when transformed, how much of the portrait fits the cut-in. */
 const STYLE: Record<string, { flask: string; blow: [string, number]; ring?: [string, number]; pet?: string; wide?: number }> = {
   newton: { flask: 'f1', blow: ['j4', 40], ring: ['orb', 2] }, anning: { flask: 'f2', blow: ['j3', 40], ring: ['shard', 6], wide: 138 }, faraday: { flask: 'f3', blow: ['j5', 38], ring: ['zap', 4] }, mozi: { flask: 'f4', blow: ['j4', 42], wide: 128, ring: ['chip', 5], pet: 'beast' },
+  galileo: { flask: 'f5', blow: ['j4', 38], ring: ['moon', 4] }, zhangheng: { flask: 'f6', blow: ['j4', 40], ring: ['bead', 5], wide: 128 }, davinci: { flask: 'f7', blow: ['j4', 38], ring: ['quill', 5] }, archimedes: { flask: 'f8', blow: ['j4', 45], ring: ['ballB', 3] },
 };
 /** Effects that stay with whoever made them, or that play in their own way. v is the number given in the move. */
 const FXO: Record<string, (v: number, up: boolean) => Partial<Fx>> = {
+  ballA: (v) => ({ life: v, d: 99, s: 2, spin: .12 }), venus: (v) => ({ life: v, d: 4.4 }), gust: (v) => ({ life: v, d: 2.6 }), vitru: (v) => ({ life: v, d: 3, back: true }), helix: (v) => ({ life: v, d: 2.2 }), float: (v) => ({ life: v, d: 5 }), mirror: (v) => ({ life: v, d: 4 }), beam: (v) => ({ life: v, d: 2 }), pulley: (v) => ({ life: v, d: 4 }),
   arc: (v, up) => ({ life: v, d: 2, r: up ? -.72 : 0 }), railF: () => ({ life: 18, d: 3 }), coil: (v) => ({ life: v, d: 3 }), cage: (v) => ({ life: v, d: 4 }), kite: (v) => ({ life: v, d: 4, back: true }), ptero: (v) => ({ life: v, d: 4, back: true }), prism: () => ({ life: 20, d: 8 }), lance: () => ({ d: 2.2 }),
 };
+const HELD = new Set(['ballA', 'venus', 'gust', 'vitru', 'helix', 'float', 'mirror', 'beam', 'pulley']);
 const altOf = (w: World, i: number) => i === 1 && (w.team ? w.team[0].ids : [w.f[0].id]).includes(w.f[1].id);
 
 export class Scene {
@@ -71,10 +79,12 @@ export class Scene {
       case 'guard': this.fig[e.i!]?.a.push('kick', -3); this.add('guard', x, y, 2, 1, { r: Math.random() * 6 }); this.add('gring', x, y, 2); this.shake = Math.max(this.shake, 1.5); break;
       case 'break': this.add('break', x, y, 3); this.add('ring', x, y, 2); this.shake = 8; this.tips.push({ s: '破防', x, y: y + 34, t: 0, c: '#9af0ff' }); break;
       case 'armor': this.add('hitS', x, y, 2); this.tips.push({ s: '霸体', x, y: y + 30, t: 0, c: '#ffc46a' }); break;
+      case 'tip': this.add('gring', x, y, 2, 1, { s: 1.5 }); this.tips.push({ s: '撬动', x, y: y + 34, t: 0, c: '#ffe27a' }); break;
+      case 'mark': if (e.x !== undefined) { this.add('gring', x, y, 1.8, 1, { s: 1.2 }); if (e.v === 4 && this.stars[e.i!] < 4) this.tips.push({ s: '四星', x, y: y + 40, t: 0, c: '#e6c8ff' }); } else if (e.v === 0 && this.stars[e.i!] > 1) { const o = w.f[e.i!]; this.bits('spark', 6, o.x, o.y + 56, 4, { d: 6, life: 22 }); } this.stars[e.i!] = e.v ?? 0; break;
       case 'limit': this.tips.push({ s: '保护', x, y: y + 70, t: 0, c: '#d8d8e8' }); break;
       case 'tech': this.add('gring', x, y + 12, 2); this.tips.push({ s: '受身', x, y: y + 60, t: 0, c: '#b4f5c0' }); break;
       case 'counter': this.add('zap', x, y, 3, 1, { s: 1.7 }); this.add('gring', x, y, 2.4, 1, { s: 2 }); this.flash = .3; this.flashC = [.7, .95, 1]; this.shake = 6; this.tips.push({ s: '电笼反击', x, y: y + 44, t: 0, c: '#aef2ff' }); break;
-      case 'boom': if (e.s === 'stoneB') { this.add('hitB', x, y + 20, 3); this.add('ringF', x, 2 + Math.max(0, y - 30), 2.4); this.add('dustB', x, Math.max(0, y - 20), 3); this.bits('shard', 8, x, y + 8, 5); this.shake = 9; this.punch = .05; } else { this.bits('spark', 6, x, y + 30, 4, { d: 6, life: 22 }); this.shake = Math.max(this.shake, 6); } break;
+      case 'boom': if (e.s === 'toadB') { this.add('dustB', x, y, 2.6); this.shake = Math.max(this.shake, 4); } else if (e.s === 'stoneB') { this.add('hitB', x, y + 20, 3); this.add('ringF', x, 2 + Math.max(0, y - 30), 2.4); this.add('dustB', x, Math.max(0, y - 20), 3); this.bits('shard', 8, x, y + 8, 5); this.shake = 9; this.punch = .05; } else { this.bits('spark', 6, x, y + 30, 4, { d: 6, life: 22 }); this.shake = Math.max(this.shake, 6); } break;
       case 'rise': this.add('dustB', x, y, 2.6); this.bits('chip', 4, x, y + 10, 3); break;
       case 'block': this.add('guard', x, y, 2, 1, { r: Math.random() * 6 }); this.bits('chip', 3, x, y, 3); break;
       case 'sweep': this.swp = 1; break;
@@ -91,9 +101,9 @@ export class Scene {
       case 'wallhit': this.add('ring', x, y, 2, 1, { s: .5 }); this.shake = 4; break;
       case 'slam': this.add('crack', x, y, 3); this.add('ringF', x, y + 2, 2.4); this.add('dustB', x, y, 3); this.shake = 8; break;
       case 'rock': this.add('dust', x, 0, 3); this.bits('shard', 4, x, 8, 4); break;
-      case 'pop': if (e.s === 'wall') { this.bits('chip', 10, x, y + 40, 4.4); this.add('dustB', x, y, 2.6); } else if (e.s === 'beast') { this.bits('chip', 5, x, y + 24, 3.4); this.add('smoke', x, y, 2.2, 1, { s: .8 }); } else if (e.s?.startsWith('arrow')) { this.bits('chip', 2, x, y + 2, 2.4); this.add('spark', x, y, 2); } else if (e.s === 'stake') this.add('zap', x, y + 36, 2.2); else if (e.s === 'ammo') { this.bits('shard', 6, x, y, 3.4); this.add('dust', x, y - 14, 3); } else if (e.s === 'sword' || e.s === 'orb') this.add('spark', x, y, 2); else if (e.s?.startsWith('dart')) { this.bits('shard', 2, x, y + 2, 2); this.add('spark', x, y + 2, 2); } else if (e.s === 'finch') { this.bits('leaf', 3, x, y, 2); this.add('spark', x, y, 2); } else if (e.s === 'planet') { this.bits('shard', 3, x, y, 2.4); this.add('spark', x, y, 2, 1, { s: 1.6 }); } else if (e.s === 'well') this.add('ring', x, y, 1.6, 1, { s: .5 }); break;
+      case 'pop': { const q = SHOT[e.s ?? '']; if (q) { if (q.pop) { this.bits(q.pop[0], q.pop[1], x, y + 4, 2.8, q.pop[0] === 'spark' ? { d: 6, life: 20 } : {}); this.add('spark', x, y + 4, 2); } break; } } if (e.s === 'wall') { this.bits('chip', 10, x, y + 40, 4.4); this.add('dustB', x, y, 2.6); } else if (e.s === 'beast') { this.bits('chip', 5, x, y + 24, 3.4); this.add('smoke', x, y, 2.2, 1, { s: .8 }); } else if (e.s?.startsWith('arrow')) { this.bits('chip', 2, x, y + 2, 2.4); this.add('spark', x, y, 2); } else if (e.s === 'stake') this.add('zap', x, y + 36, 2.2); else if (e.s === 'ammo') { this.bits('shard', 6, x, y, 3.4); this.add('dust', x, y - 14, 3); } else if (e.s === 'sword' || e.s === 'orb') this.add('spark', x, y, 2); else if (e.s?.startsWith('dart')) { this.bits('shard', 2, x, y + 2, 2); this.add('spark', x, y + 2, 2); } else if (e.s === 'finch') { this.bits('leaf', 3, x, y, 2); this.add('spark', x, y, 2); } else if (e.s === 'planet') { this.bits('shard', 3, x, y, 2.4); this.add('spark', x, y, 2, 1, { s: 1.6 }); } else if (e.s === 'well') this.add('ring', x, y, 1.6, 1, { s: .5 }); break;
       case 'fx': {
-        const v = e.v ?? 0, o = w.f[e.i!], n = e.s!, own = FXO[n]; if (own) { const q = own(v, o.y > 8); this.add(n, x, y, 2.2, f, { follow: o, ox: x - o.x, oy: y - o.y, ...q, r: q.r ? q.r * f : n === 'arc' ? 0 : v && !q.life ? v * Math.PI / 180 * f : 0 }); }
+        const v = e.v ?? 0, o = w.f[e.i!], n = e.s!, own = FXO[n]; if (own) { const q = own(v, o.y > 8); this.add(n, x, y, 2.2, f, { follow: o, ox: x - o.x, oy: y - o.y, mv: HELD.has(n) ? o.mv : undefined, ...q, r: q.r ? q.r * f : n === 'arc' ? 0 : v && !q.life ? v * Math.PI / 180 * f : 0 }); }
         else if (n === 'form') { this.add(n, x + (v % 2 ? 6 : -2) * f, y + [0, 8, -4, 4, -8, 2, 6, -2, 0][v], 99, f, { fr: v, life: v === 8 ? 16 : 7, s: v === 8 ? 1.25 : 1 }); this.bits('chip', 2, x, y, 3); } else if (n === 'gate') this.add(n, x, y, 99, f, { back: true, life: v, fr: 0 });
         else this.add(n, x, y, n === 'ringF' || n === 'crack' ? 2.6 : 2.2, f, { r: v * Math.PI / 180 * f }); if (n === 'crack') { this.shake = Math.max(this.shake, 8); this.bits('shard', 6, x, y + 4, 5); } if (n === 'gate') this.shake = Math.max(this.shake, 9); break;
       }
@@ -115,8 +125,8 @@ export class Scene {
   tick(w: World) {
     this.clock++; if (this.swp > 0 && ++this.swp > 34) this.swp = 0; if (this.shake > 0) this.shake *= .84; this.punch *= .82; if (this.flash > 0) this.flash = Math.max(0, this.flash - .07); if (this.cut && ++this.cut.t >= this.cut.d) this.cut = null; if (this.msg && ++this.msg.t >= this.msg.d) this.msg = null;
     for (const c of this.combo) if (c.t > 0) c.t--; for (let i = 0; i < 2; i++) { if (this.hurtT[i] > 0) this.hurtT[i]--; if (this.deny[i] > 0) this.deny[i]--; if (this.bar[i] > 0) this.bar[i]--; if (this.aidPop[i] > 0) this.aidPop[i]--; for (let k = 0; k < 3; k++) if (this.pop[i][k] > 0) this.pop[i][k]--; }
-    for (const p of this.fx) { p.t++; if (p.follow) { p.x = p.follow.x + (p.ox ?? 0); p.y = p.follow.y + (p.oy ?? 0); } if (p.vx || p.vy) { p.x += p.vx ?? 0; p.y += p.vy ?? 0; p.vy = (p.vy ?? 0) - (p.g ?? 0); if (p.y < 2) { p.y = 2; p.vy = Math.abs(p.vy ?? 0) * .4; p.vx = (p.vx ?? 0) * .6; } if (p.spin) p.r = (p.r ?? 0) + p.spin; } }
-    const an = this.as.meta.fx.anims; this.fx = this.fx.filter((p) => p.t < (p.life ?? an[p.a][1] * p.d)); for (const t of this.tips) t.t++; this.tips = this.tips.filter((t) => t.t < 46);
+    for (const p of this.fx) { p.t++; if (p.follow) { p.x = p.follow.x + (p.ox ?? 0); p.y = p.follow.y + (p.oy ?? 0); if (p.spin) p.r = (p.r ?? 0) + p.spin; } if (p.vx || p.vy) { p.x += p.vx ?? 0; p.y += p.vy ?? 0; p.vy = (p.vy ?? 0) - (p.g ?? 0); if (p.y < 2) { p.y = 2; p.vy = Math.abs(p.vy ?? 0) * .4; p.vx = (p.vx ?? 0) * .6; } if (p.spin) p.r = (p.r ?? 0) + p.spin; } }
+    const an = this.as.meta.fx.anims; this.fx = this.fx.filter((p) => p.t < (p.life ?? an[p.a][1] * p.d) && (!p.mv || (p.follow!.st === 'move' && p.follow!.mv === p.mv))); for (const t of this.tips) t.t++; this.tips = this.tips.filter((t) => t.t < 46);
     for (const l of this.leaves) { l.x -= .5 + Math.sin(l.p + this.clock * .02) * .4; l.y -= .34; const hw = this.vw / this.z * .56; if (l.y < -40) { l.y = 260 / this.z; l.x = this.cx + (Math.random() - .3) * hw * 2; } else if (l.x < this.cx - hw) l.x += hw * 2; else if (l.x > this.cx + hw) l.x -= hw * 2; }
     this.slide += ((this.mode === 'title' ? .3 : 0) - this.slide) * (this.camN < 2 ? 1 : .12);
     if (this.mode === 'show') { for (const p of this.show) this.poser(p); this.dark += (.42 - this.dark) * .1; this.z += (this.pickZ() - this.z) * .12; this.cx += (0 - this.cx) * .12; this.cy += ((this.low ? -8 : -44) - this.cy) * .12; return; }
@@ -131,7 +141,7 @@ export class Scene {
     const [a, b] = w.f, gap = Math.abs(a.x - b.x), d = gap + Math.max(110, (this.look.touch ? 215 : 250) - gap * .24), top = Math.max(a.y, b.y) + (this.fx.some((p) => p.a === 'ptero') ? 46 : 0), hi = this.mode === 'title' ? .92 : this.look.touch ? 1.12 : 1, want = cl(Math.min(this.vw / d, 190 / (top + 104)), .5, hi), zz = w.ph === 'ko' && w.pt < 80 ? 1.4 : sup && this.cut ? Math.min(1.5, want + .24) : w.ph === 'intro' && w.round === 1 && !w.rules.train && this.mode === 'fight' ? this.arrive(w) : want, k = this.camN++ < 2 ? 1 : zz < this.z ? .13 : .07;
     this.z += (zz - this.z) * k; const hw = this.vw / 2 / this.z, lim = Math.max(0, HALF + 34 - hw), it = w.ph === 'intro' && w.round === 1 && !w.rules.train && this.mode === 'fight', foc = it ? (w.pt < 62 ? a.x : w.pt < 112 ? b.x : 0) : sup && w.by >= 0 ? w.f[w.by].x * .6 + (a.x + b.x) * .2 : (a.x + b.x) / 2; this.cx += (cl(foc, -lim, lim) - this.cx) * (k === 1 ? 1 : it ? .1 : .14); this.cx = cl(this.cx, -lim, lim); this.cy += (cl(top + 104 - 172 / this.z, 0, 150) - this.cy) * (k === 1 ? 1 : .14);
   }
-  private was = [0, 0];
+  private was = [0, 0]; private stars = [0, 0];
   /** Opening shot: close on one fighter, then the other, then wide. */
   private arrive(w: World) { return w.pt < 112 ? 1.62 : .95; }
   pickZ() { return this.low ? 1.5 : 1.3; }
@@ -151,6 +161,8 @@ export class Scene {
   spin(n: string, x: number, y: number, ax: number, ay: number, r: number, T: object) { const k = this.ST.tex, S = this.as.meta[k], f = S.frames[S.names[n]]; if (Math.abs(x - this.mid) < this.half + f[2]) this.gl.quad(this.as.tex[k], f[0], f[1], f[2], f[3], x, y, f[2] * ax, f[3] * ay, { ...T, r }); }
   /** One effect picture used as scenery. */
   pic2(n: string, i: number, x: number, y: number, o: object) { const X = this.as.meta.fx, f = X.frames[X.anims[n][0] + i]; this.gl.quad(this.as.tex.fx, f[0], f[1], f[2], f[3], x, y, f[4], f[5], o); }
+  /** The top share h of an effect picture, standing on its foot. */
+  crop(n: string, i: number, x: number, y: number, h: number, o: object) { const X = this.as.meta.fx, f = X.frames[X.anims[n][0] + i], k = Math.max(1, f[5] * h); this.gl.quad(this.as.tex.fx, f[0], f[1], f[2], k, x, y, f[4], k, o); }
   /** Slow shafts of sunlight. */
   beams() { if (this.dark < .5) for (let i = 0; i < 4; i++) { const x = this.mid + ((i * 260 - this.cx * .3 + 5200) % 1040) - 520; this.gl.quad(this.gl.white, 1, 1, 2, 2, x, 150, 1, 1, { sx: 16 + i * 6, sy: 240, r: -.5, tint: [1, .93, .7], a: .05 + .03 * Math.sin(this.clock * .012 + i * 2), add: true }); } }
   /** Foliage or cables hanging into the two upper corners. */
@@ -166,7 +178,7 @@ export class Scene {
   /** Leaves, rain or dust in the air. */
   private weather(tint: number[]) {
     const X = this.as.meta.fx, k = this.ST.air, g = this.gl, lf = X.anims.leaf; if (k === 'rain') { const h = 300 / this.z, w = this.half * 2 + 120; for (let i = 0; i < 34; i++) { const v = 7 + i % 5, y = this.bot + h - ((i * 97 + this.clock * v) % h), x = this.mid - this.half - 40 + ((i * 173 + (this.bot + h - y) * -.22 + 4000 - this.cx * .2) % w + w) % w; g.poly([[x, y], [x + .9, y], [x + 4.4, y + 16], [x + 3.5, y + 16]], [.74 * tint[0], .82 * tint[1], tint[2]], .3); } return; }
-    for (const l of this.leaves) { if (k === 'dust') { g.rect(l.x, l.y, 1.4, 1.4, [1, .9 * tint[1], .62 * tint[2]], .5 + .4 * Math.sin(this.clock * .05 + l.p)); continue; } const f = X.frames[lf[0] + l.k]; g.quad(this.as.tex.fx, f[0], f[1], f[2], f[3], l.x, l.y, 4, 3, { r: this.clock * .05 + l.p, sx: Math.sin(this.clock * .07 + l.p), tint }); }
+    for (const l of this.leaves) { if (k === 'star') { const e = .5 + .5 * Math.sin(this.clock * .06 + l.p), z = 1 + e; g.rect(l.x - z, l.y, z * 2 + 1, 1, [.86, .92, 1], .3 + .5 * e); g.rect(l.x, l.y - z, 1, z * 2 + 1, [.86, .92, 1], .3 + .5 * e); continue; } if (k === 'dust') { g.rect(l.x, l.y, 1.4, 1.4, [1, .9 * tint[1], .62 * tint[2]], .5 + .4 * Math.sin(this.clock * .05 + l.p)); continue; } const f = X.frames[lf[0] + l.k]; g.quad(this.as.tex.fx, f[0], f[1], f[2], f[3], l.x, l.y, 4, 3, { r: this.clock * .05 + l.p, sx: Math.sin(this.clock * .07 + l.p), tint }); }
   }
 
   render(w: World) {
@@ -187,19 +199,23 @@ export class Scene {
   }
   /** A slanted curtain between two rounds; the next fighter is in place once it has passed. */
   private sweep() { const g = this.gl, W = this.vw, t = this.swp, H = VH / 2 + 2, k = 34, L = (u: number) => -W / 2 - k * 2 + ease(u) * (W + k * 4), a = L((t - 15) / 15), b = L(t / 11); g.view(2 / W, 2 / VH, 0, 0); for (const [d, c] of [[16, [.87, .65, .22]], [9, [.76, .23, .2]], [0, INK]] as [number, number[]][]) g.poly([[a - d + k, H], [b + d + k, H], [b + d - k, -H], [a - d - k, -H]], c); }
-  private drawFx(p: Fx) { const X = this.as.meta.fx, [o, n] = X.anims[p.a], loop = p.life !== undefined, i = p.fr !== undefined && p.d > 90 ? p.fr % n : loop && n > 1 && p.a !== 'spark' && p.a !== 'prism' ? Math.floor(p.t / p.d) % n : Math.min(n - 1, Math.floor(p.t / p.d)), f = X.frames[o + i], s = p.s ?? 1; if (p.a === 'gate') { const up = Math.min(1, p.t / 9, ((p.life ?? 60) - p.t) / 12), h = Math.max(1, f[3] * (1 - (1 - up) ** 2)); this.gl.quad(this.as.tex.fx, f[0], f[1], f[2], h, p.x, 0, f[4], h, { sx: p.f, tint: [.86, .84, .92] }); return; } this.gl.quad(this.as.tex.fx, f[0], f[1], f[2], f[3], p.x, p.y, f[4], f[5], { sx: p.f * s, sy: s, r: p.r, a: p.al, tint: p.tint, mix: p.mix, add: p.add }); }
+  private drawFx(p: Fx) { const X = this.as.meta.fx, [o, n] = X.anims[p.a], loop = p.life !== undefined, i = p.fr !== undefined && p.d > 90 ? p.fr % n : loop && n > 1 && p.a !== 'spark' && p.a !== 'prism' ? Math.floor(p.t / p.d) % n : Math.min(n - 1, Math.floor(p.t / p.d)), f = X.frames[o + i], s = p.s ?? 1;
+    if (p.a === 'beam') { const L = p.life ?? 37, k = Math.min(1, p.t / 4, (L - p.t) / 3) * (p.t > L - 6 ? 1.7 : .8 + .1 * Math.sin(p.t * 1.4)); this.gl.quad(this.as.tex.fx, f[0], f[1], f[2], f[3], p.x, p.y, f[4], f[5], { sx: p.f * 1.04, sy: k }); return; }
+    if (p.a === 'pulley') { const u = cl(p.t / 7, 0, 1), y = p.y - u * u * 104, B = X.frames[X.anims.ballA[0]], g = this.gl; for (const q of [-1, 1]) g.rect(p.x + q * 9 - .7, q < 0 ? y : p.y - 26, 1.4, q < 0 ? p.y - y : 26, [.9, .74, .5]); g.quad(this.as.tex.fx, B[0], B[1], B[2], B[3], p.x - 9 * p.f, y, B[4], B[5], { sx: 1.1, sy: 1.1 }); }
+    if (p.a === 'gate') { const up = Math.min(1, p.t / 9, ((p.life ?? 60) - p.t) / 12), h = Math.max(1, f[3] * (1 - (1 - up) ** 2)); this.gl.quad(this.as.tex.fx, f[0], f[1], f[2], h, p.x, 0, f[4], h, { sx: p.f, tint: [.86, .84, .92] }); return; } this.gl.quad(this.as.tex.fx, f[0], f[1], f[2], f[3], p.x, p.y, f[4], f[5], { sx: p.f * s, sy: s, r: p.r, a: p.al, tint: p.tint, mix: p.mix, add: p.add }); }
   private body(f: Fighter, w: World) {
     const g = this.gl, X = this.as.meta.fx, F = this.as.tex.fx, D = def(f), fig = this.fig[f.i]!; let x = f.x; if (f.hs > 0 && (f.st === 'hurt' || f.st === 'fly' || f.st === 'guardhit' || f.st === 'stun')) x += (f.hs % 2 ? 1 : -1) * Math.min(3, 1 + f.hs * .25);
     if (f.tr) { const [o, n] = X.anims.aura, a = X.frames[o + Math.floor(this.clock / 4) % n]; g.quad(F, a[0], a[1], a[2], a[3], x, f.y, a[4], a[5], { tint: rgb(D.color), a: .55 }); }
     const Y = STYLE[f.id], ring = Y.ring; if (f.tr && Y.pet && f.trCd < 14 && f.st !== 'ko') { const a = Math.min(1, (14 - f.trCd) / 10), [o, n] = X.anims[Y.pet], q = X.frames[o + (Math.abs(f.vx) > 1 ? Math.floor(this.clock / 4) % n : 0)]; g.quad(F, q[0], q[1], q[2], q[3], x - f.face * 52, f.y + (Math.abs(f.vx) > 1 ? 0 : Math.sin(this.clock * .06) * .8), q[4], q[5], { sx: f.face * .8, sy: .8, a }); }
-    const orbit = (front: boolean) => { if (!f.tr || !ring) return; const [kind, n] = ring; for (let i = 0; i < n; i++) { const a = this.clock * .07 + i * Math.PI * 2 / n, s = Math.sin(a); if ((s > 0) !== front) continue; const m = X.anims[kind][1], q = X.frames[X.anims[kind][0] + (kind === 'zap' ? 1 + Math.floor(this.clock / 5 + i) % 3 : i % m)], z = kind === 'zap' ? .5 : kind === 'chip' ? 1.3 : 1; g.quad(F, q[0], q[1], q[2], q[3], x + Math.cos(a) * 32, f.y + 46 + s * 10 + Math.sin(this.clock * .05 + i) * 4, q[4], q[5], { r: kind === 'orb' ? 0 : a, sx: z, sy: z }); } };
+    const orbit = (front: boolean) => { if (!f.tr || !ring) return; const [kind, n] = ring; for (let i = 0; i < n; i++) { const a = this.clock * .07 + i * Math.PI * 2 / n, s = Math.sin(a); if ((s > 0) !== front) continue; const m = X.anims[kind][1], q = X.frames[X.anims[kind][0] + (kind === 'zap' ? 1 + Math.floor(this.clock / 5 + i) % 3 : i % m)], z = ({ zap: .5, chip: 1.3, moon: .8, bead: .6, quill: .7, ballB: .8 } as Record<string, number>)[kind] ?? 1; g.quad(F, q[0], q[1], q[2], q[3], x + Math.cos(a) * 32, f.y + 46 + s * 10 + Math.sin(this.clock * .05 + i) * 4, q[4], q[5], { r: kind === 'orb' || kind === 'moon' ? 0 : a, sx: z, sy: z }); } };
+    const lit = (front: boolean) => { for (let i = 0; i < f.mk; i++) { const a = -this.clock * .06 + i * Math.PI * 2 / f.mk, s = Math.sin(a); if ((s > 0) !== front || (f.mkT < 90 && f.mkT > 0 && this.clock % 10 < 4)) continue; const q = X.frames[X.anims.moon[0] + i % 4]; g.quad(F, q[0], q[1], q[2], q[3], x + Math.cos(a) * 25, f.y + 98 + s * 7, q[4], q[5], { sx: .62, sy: .62 }); } }; lit(false);
     orbit(false); const wh = this.hurtT[f.i] > 1 ? .8 : f.st === 'burst' ? .4 : w.frz > 0 && w.by === f.i ? .12 : 0, mix = wh ? [1, 1, 1, wh] : f.tired && f.stCd === 0 && this.clock % 16 < 8 ? [.5, .3, .6, .3] : f.st === 'phase' ? [...rgb(D.color), .7] : undefined;
-    const dk = w.rules.side?.[f.i]?.dark; fig.draw(x, f.y, f.face, { mix: mix ?? (dk ? [.34, .2, .62, .18 + .08 * Math.sin(this.clock * .07)] : undefined), tint: dk ? [.38, .34, .6] : undefined, a: f.st === 'phase' ? .6 : 1 }); orbit(true);
+    const dk = w.rules.side?.[f.i]?.dark; fig.draw(x, f.y, f.face, { mix: mix ?? (dk ? [.34, .2, .62, .18 + .08 * Math.sin(this.clock * .07)] : undefined), tint: dk ? [.38, .34, .6] : undefined, a: f.st === 'phase' ? .6 : 1 }); orbit(true); lit(true);
     if (f.st === 'stun') for (let i = 0; i < 3; i++) { const a = this.clock * .12 + i * 2.1, q = X.frames[X.anims.spark[0] + 2]; g.quad(F, q[0], q[1], q[2], q[3], x + Math.cos(a) * 17, f.y + 92 + Math.sin(a) * 5, q[4], q[5], { s: 1 } as object); }
   }
   private shots(w: World, back: boolean) {
     const g = this.gl, X = this.as.meta.fx, F = this.as.tex.fx; for (const p of w.pr) {
-      if (p.dead) continue; const big = p.k === 'ichthyo' || p.k.startsWith('sea') || p.k === 'pillar', far = p.k === 'field' || p.k === 'wall' || p.k === 'stake'; if ((big || far || (p.k === 'planet' && p.tx < 0)) !== back) continue; const s = PROJ[p.k]; let a = p.k, i = 0, r = 0, sc = 1, y = p.y, al = 1;
+      if (p.dead) continue; const own = SHOT[p.k]; if (own) { if (!!own.back === back) own.draw(this, p, w, lifeOf(p)); continue; } const big = p.k === 'ichthyo' || p.k.startsWith('sea') || p.k === 'pillar', far = p.k === 'field' || p.k === 'wall' || p.k === 'stake'; if ((big || far || (p.k === 'planet' && p.tx < 0)) !== back) continue; const s = PROJ[p.k]; let a = p.k, i = 0, r = 0, sc = 1, y = p.y, al = 1;
       if (p.k.startsWith('rain')) { const f = X.frames[X.anims.arrow[0]], e = Math.min(1, p.t / 6, (s.life - p.t) / 8); for (let n = 0; n < 22; n++) { const u = ((n * 37 + p.t * 5) % 160) / 160, q = p.x + p.face * (((n * 61) % 210) - 118 + u * 60), v = p.y + 118 - u * 176; if (v > 2) g.quad(F, f[0], f[1], f[2], f[3], q, v, f[4], f[5], { sx: p.face * 1.15, sy: 1.15, r: -.62 * p.face, a: e }); } if (this.clock % 3 === 0) this.add('dust', p.x + (Math.random() - .5) * 190, 0, 2, 1, { s: .6 }); continue; }
       if (p.k === 'stake') { i = Math.floor(p.t / 9) % 4; sc = Math.min(1, p.t / 7) * (s.life - p.t < 60 && this.clock % 8 < 4 ? .94 : 1); } else if (p.k === 'stakeB') { i = Math.min(7, Math.floor(p.t / 3)); y += 48; } else if (p.k === 'strike') i = Math.min(4, Math.floor(p.t / 5)); else if (p.k === 'field') { i = Math.floor(p.t / 3) % 8; sc = Math.min(1, .3 + p.t / 9, .2 + (s.life - p.t) / 7); }
       else if (p.k === 'wall') { i = Math.min(2, p.ty); } else if (p.k === 'stone') { i = Math.floor(p.t / 4) % 4; } else if (p.k === 'beast') i = Math.floor(p.t / 3) % 6; else if (p.k === 'arrowD') { a = 'arrow'; r = Math.atan2(p.vy, Math.abs(p.vx)) * p.face; } else if (p.k === 'arrow' || p.k === 'stoneB') { if (p.k === 'stoneB') continue; }

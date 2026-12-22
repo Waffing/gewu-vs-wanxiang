@@ -2,7 +2,7 @@ import type { Plat } from '../sim/types.ts';
 import type { Scene } from './scene.ts';
 /** Tints for the far and the near half of the picture; both darken during a super. */
 export interface Tints { T: { tint: number[] }; near: { tint: number[] } }
-interface Stage { tex: 'stage1' | 'stage2' | 'stage3'; haze: number[]; rail: string; back(s: Scene, t: Tints): void; plat(s: Scene, p: Plat, t: Tints): void; front(s: Scene, m: { tint: number[] }): void; air: 'leaf' | 'rain' | 'dust' }
+interface Stage { tex: 'stage1' | 'stage2' | 'stage3' | 'stage4' | 'stage5'; haze: number[]; rail: string; back(s: Scene, t: Tints): void; plat(s: Scene, p: Plat, t: Tints): void; front(s: Scene, m: { tint: number[] }): void; air: 'leaf' | 'rain' | 'dust' | 'star' }
 type L3 = [string, number, number, number];
 const drift = (s: Scene, L: L3[], T: object, y0 = -30) => { s.cam(.06, .1); for (const [n, x, y, v] of L) s.lay(n, ((x + s.clock * v + 660) % 1400) - 700, y + y0, T); };
 const mul = (c: number[], t: number[]) => c.map((v, i) => v * t[i]);
@@ -50,4 +50,31 @@ const city: Stage = {
   },
   front(s, m) { s.cam(1.22); for (const x of [-980, -520, -90, 380, 820]) s.lay('foot', x, s.bot - 5, m); s.top('top', 930, m); },
 };
-export const STAGES: Record<string, Stage> = { orchard, hall, city };
+
+const sky: Stage = {
+  tex: 'stage4', haze: [.62, .58, .78], rail: 'rail', air: 'star',
+  back(s, { T }) {
+    const c = s.clock; s.cam(.03, .05); s.band('stars', 60, T); drift(s, [['cloudA', -260, 96, .05], ['cloudB', 190, 118, .09], ['cloudC', 30, 84, .06], ['cloudB', -460, 78, .08], ['cloudC', 540, 104, .07]], T);
+    s.cam(.1, .16); s.band('far', -18, T); s.cam(.26, .32); s.band('near', -16, T);
+    s.cam(.5, .58); s.lay(`hun${Math.floor(c / 14) % 6}`, 0, -4, T); for (const q of [-1, 1]) { s.lay('jar', q * 208, -2, T); s.lay('clock', q * 372, -4, T); s.lay('jar', q * 560, -2, T); }
+    s.cam(.7, .78); for (const x of [-640, -360, -130, 130, 360, 640]) s.lay('lamp', x, -3, T);
+  },
+  plat(s, p, { near }) { const x = (p.x0 + p.x1) / 2; if (p.y < 100) { s.lay('low', x, p.y - 79, near); return; } for (const q of [-1, 1]) s.lay('post', x + q * 92, p.y - 166, near); s.lay('high', x, p.y - 13, near); },
+  front(s, m) { s.cam(1.22); for (const x of [-1000, -700, -260, 180, 540, 900]) s.lay('foot', x, s.bot - 5, { ...m, r: Math.sin(s.clock * .024 + x) * .02 }); s.top('top', 940, m); },
+};
+
+const studio: Stage = {
+  tex: 'stage5', haze: [.99, .86, .7], rail: 'rail', air: 'dust',
+  back(s, { T }) {
+    const c = s.clock; drift(s, [['cloudA', -230, 150, .05], ['cloudB', 160, 176, .09], ['cloudC', 20, 132, .07], ['cloudB', -440, 184, .08], ['cloudA', 500, 150, .06]], T);
+    s.cam(.12, .18); s.band('far', -20, T); s.cam(.24, .3); s.band('near', -20, T); s.cam(.46, .54); s.band('arc', -6, T); s.beams();
+    s.cam(.6, .66); { for (const x of [-250, 330]) s.lay('wing', x, 134 + Math.sin(c * .016 + x) * 3, { ...T, r: Math.sin(c * .012 + x) * .02, mix: [.96, .88, .76, .3] }); }
+    s.cam(.7, .78); for (const [n, x] of [['shelf', -430], ['easel', -290], ['globe', -205], ['desk', 210], ['easel', 372], ['shelf', 520], ['desk', -640], ['globe', 660]] as [string, number][]) s.lay(n, x, -3, T);
+  },
+  plat(s, p, { near }) {
+    const x = (p.x0 + p.x1) / 2; if (p.y < 100) { s.lay('low', x, p.y - 79, near); return; }
+    for (const q of [-1, 1]) { s.gl.rect(x + q * 90 - 1, p.y - 4, 2, 260, mul([.55, .4, .3], near.tint)); s.gl.rect(x + q * 90 - 1, p.y - 4, 1, 260, mul([.9, .74, .52], near.tint)); s.pic2('pulley', 0, x + q * 90, p.y + 64, { r: q * s.clock * .012, sx: .8, sy: .8, tint: near.tint }); } s.lay('high', x, p.y - 13, near);
+  },
+  front(s, m) { s.cam(1.22); for (const x of [-980, -560, 420, 860]) s.lay('foot', x, s.bot - 12, m); s.top('top', 930, m); },
+};
+export const STAGES: Record<string, Stage> = { orchard, hall, city, sky, studio };

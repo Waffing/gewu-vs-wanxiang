@@ -1,6 +1,7 @@
 """Every clip of both fighters. Ticks are 1/60 s and match the move timings in src/data."""
 from rig import Anim
 import anims_new as new
+import anims_new2 as new2
 NS = dict(hy=43.5, lean=8, yaw=40, nh=(23, -9, 13), fh=(-14, -10, -9), nf=(15, 0, 6), ff=(-19, 0, -6), w=28, fe=(-1, -.3, -.6))
 AS = dict(hy=41, lean=9, yaw=38, nh=(13, -13, 14), fh=(20, -15, 1), nf=(14, 0, 6), ff=(-17, 0, -6), w=146, fe=(.2, -1, -.3), ne=(-1, -.6, .5))
 
@@ -113,5 +114,5 @@ common_g = {'idle': Anim(GS, 48, [(0, {}), (24, dict(hy=42.6, lean=7, nh=(11, -1
 VO = {**common_g, 'call': Anim(GS, 78, [INN, LND, (14, dict(hy=40, lean=-10, head=-10, fh=(10, 17, -7), nh=(-10, -8, 14), twist=-24), 'o'), (19, dict(hy=37, hx=5, lean=22, head=2, twist=24, fh=(23, 1, -5), nh=(18, -5, 14), nf=(21, 0, 6), ff=(-17, 0, -6), vx=-3), 'o'), (34, dict(hx=3, lean=18)), (50, dict(lean=20, hx=4))] + out(52))}
 DA = {**common_g, 'call': Anim(GS, 78, [INN, LND, (15, dict(hy=41, lean=-8, head=-6, twist=30, nh=(-13, 6, 14), fh=(8, -10, -8)), 'o'), (20, dict(hy=40, hx=5, lean=16, head=-12, twist=-30, nh=(25, 9, 12), fh=(-14, -4, -10), nf=(20, 0, 6), vx=-3), 'o'), (36, dict(nh=(24, 12, 12), lean=12)), (50, dict(nh=(25, 10, 12), lean=14, face='s'))] + out(52))}
 CO = {**common_g, 'call': Anim(GS, 78, [INN, LND, (14, dict(hy=41, lean=12, head=8, nh=(13, -6, 14), fh=(12, -8, -4), face='z'), 'o'), (22, dict(hy=46, lean=-9, head=-14, nh=(13, 20, 13), fh=(-19, 2, -11), face='a', vy=-4), 'o'), (38, dict(nh=(12, 22, 13), lean=-7, vy=-2)), (50, dict(nh=(13, 20, 13), face='s'))] + out(52))}
-CHARS = {'newton': N, 'anning': A, 'faraday': new.faraday(common), 'mozi': new.mozi(common)}
+CHARS = {'newton': N, 'anning': A, 'faraday': new.faraday(common), 'mozi': new.mozi(common), 'galileo': new2.galileo(common), 'zhangheng': new2.zhangheng(common), 'davinci': new2.davinci(common), 'archimedes': new2.archimedes(common)}
 AIDS = {'volta': VO, 'darwin': DA, 'copernicus': CO}

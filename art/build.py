@@ -3,7 +3,7 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-import anims, clips, fx, fx2, stage, stage2, portrait, ui
+import anims, clips, fx, fx2, fx3, stage, stage2, stage3, portrait, ui
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets')
 
@@ -28,6 +28,10 @@ def pack(name, frames, width=2048):
     H = y + rh + 1; im = np.zeros((H, width, 4), np.uint8)
     for (px, py), c in zip(pos, items): im[py:py + c.shape[0], px:px + c.shape[1]] = c
     im[im[..., 3] == 0] = 0; flat = im.reshape(-1, 4); cols, inv = np.unique(flat.view(np.uint32).ravel(), return_inverse=True); path = os.path.join(OUT, name + '.png')
+    if name != 'faces' and len(cols) > 256:                         # fold the rarest colours into their nearest neighbours so the file keeps a palette
+        n = np.bincount(inv.ravel()); c4 = cols.view(np.uint8).reshape(-1, 4).astype(int); to = np.arange(len(cols)); drop = np.argsort(n, kind='stable')[:len(cols) - 256]; keep = np.setdiff1d(to, drop)
+        for q in drop: to[q] = keep[(np.abs(c4[keep] - c4[q]) * (1, 1, 1, 9)).sum(1).argmin()]
+        cols, inv = np.unique(cols[to[inv.ravel()]], return_inverse=True)
     if len(cols) <= 256:
         pal = cols.view(np.uint8).reshape(-1, 4); p = Image.fromarray(inv.reshape(H, width).astype(np.uint8), 'P'); p.putpalette(pal[:, :3].tobytes()); p.save(path, optimize=True, transparency=bytes(pal[:, 3].tolist()))
     else: Image.fromarray(im).save(path, optimize=True)
@@ -39,9 +43,9 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); meta = {}; clips.build()
     for c in anims.CHARS: meta[c] = dict(alt=portrait.alt(c))       # second colours for the portraits
     fr, an = [], {}
-    for n, lst in {**fx.build(), **fx2.build2()}.items(): an[n] = [len(fr), len(lst)]; fr += lst
+    for n, lst in {**fx.build(), **fx2.build2(), **fx3.build3()}.items(): an[n] = [len(fr), len(lst)]; fr += lst
     f, size = pack('fx', fr); meta['fx'] = dict(size=size, frames=f, anims=an)
-    for name, make in (('stage1', stage.layers), ('stage2', stage2.hall), ('stage3', stage2.city)):
+    for name, make in (('stage1', stage.layers), ('stage2', stage2.hall), ('stage3', stage2.city), ('stage4', stage3.sky), ('stage5', stage3.studio)):
         fr, an = [], {}
         for n, im in make().items(): an[n] = len(fr); fr.append((np.array(im), 0, 0))
         f, size = pack(name, fr, 1200); meta[name] = dict(size=size, frames=f, names=an)

@@ -1,9 +1,7 @@
 import { Raster, pack, type Pal, type V } from './raster.ts';
-import { add, at, norm, rot2, type Dim, type Joints, type Pose, type Ring, type Soft, type Strand } from './rig.ts';
-const D = Math.PI / 180;
-export interface Model { dim: Dim; pal: Uint32Array; alt: Uint32Array; flat: number; rings: Ring[]; strands: Strand[]; tcol: 'w' | 'o'; weapon: boolean; blade(J: Joints, p: Pose): [V, V]; draw(c: Raster, J: Joints, p: Pose, s: Soft): void; face: [number[], number[]] }
-const mk = (p: Pal, o: Record<number, Pal[0]>) => pack(p.map((t, i) => o[i] ?? t)), Z3: Pal[0] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], DIM: Dim = { thigh: 21.5, shin: 21.5, arm: 14.5, fore: 14.5, spine: 21, neck: 18.5, shw: 9, hipw: 4.4, blade: 46 };
-const back = (a: V, b: V, k: number): V => { const u = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); return add(b, u, -k); }, mix = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+import { add, at, rot2, type Joints } from './rig.ts';
+import { BR, D, DIM, LE, LI, SK, Z3, back, coat, helper, mix, mk, type Model } from './model.ts';
+import { archimedes, davinci, galileo, zhangheng } from './chars2.ts';
 
 // ---------------------------------------------------------------- Newton
 const NP: Pal = [Z3, [[22, 40, 92], [38, 76, 152], [84, 134, 210]], [[196, 130, 104], [244, 194, 158], [255, 226, 198]], [[136, 140, 178], [202, 208, 232], [248, 250, 255]], [[38, 32, 54], [62, 56, 84], [100, 92, 124]], [[146, 94, 28], [222, 166, 56], [255, 230, 136]], [[170, 178, 204], [228, 234, 244], [255, 255, 255]], [[34, 24, 32], [62, 44, 50], [108, 82, 78]], [[96, 172, 214], [178, 232, 250], [255, 255, 255]], [[92, 24, 40], [150, 42, 56], [206, 80, 84]]];
@@ -48,20 +46,6 @@ const anning: Model = {
 };
 
 // ---------------------------------------------------------------- helpers called with O
-interface Kit { coat: number; vest: number; leg: number; boot: number; sleeve: number; cuff: number; alt?: Record<number, Pal[0]>; blade?: Model['blade']; prop(c: Raster, J: Joints, q: (x: number, y: number, z?: number) => V): void }
-/** One body plan for the assistants; colours, hair, coat and props set them apart. Materials: 1 coat 2 skin 3 hair 4 dark 5 brass 6 linen 7 leather 8 accent 9 lining. */
-const helper = (pal: Pal, rings: Ring[], strands: Strand[], face: Model['face'], k: Kit): Model => ({
-  dim: { ...DIM, spine: 20, shw: 8.4 }, pal: pack(pal), alt: mk(pal, k.alt ?? {}), flat: 1 << 8, tcol: 'w', weapon: !!k.blade, face, rings, strands, blade: k.blade ?? ((J) => [J.nh, J.nh]),
-  draw(c, J, _p, S) {
-    const { hip, up, mid, ch, cu, hd, f, s, hf, hs } = J; for (const e of ['f', 'n'] as const) { const m = mix(J[`${e}k`], J[`${e}a`], .3); c.cap(J[`${e}l`], J[`${e}k`], 5.8, 4.6, k.leg); c.cap(J[`${e}k`], m, 4.6, 4.4, k.leg); c.cap(m, J[`${e}a`], 4.6, 3.6, k.boot); c.cap(J[`${e}q`], J[`${e}t`], 3.1, 2.4, k.boot); }
-    c.cap(hip, at(hip, up, 4), 6.4, 6.2, k.leg); c.cap(at(hip, up, 5), mid, 6.2, 7, k.vest, .85); c.cap(mid, ch, 7, 7.9, k.vest, .85); c.cap(at(hip, up, 4.6, hs, -4.8), at(hip, up, 4.6, hs, 4.8), 4.6, 4.6, 7); c.ell(at(hip, up, 4.6, hf, 7), 1.9, 2, 1.6, 5); c.cap(at(hip, up, 7, hf, 4.4), at(ch, cu, 3, f, 5.6), 2.2, 3, 6); for (const g of [1, -1]) c.cap(at(hip, up, 6, hf, 3.6, hs, 5 * g), at(ch, cu, 4, f, 4, s, 6.4 * g), 2.2, 2.8, k.coat);
-    c.cap(J.fs, J.fe, 4.7, 3.9, k.sleeve); c.cap(J.fe, J.fh, 3.9, 3.2, k.sleeve); c.cap(back(J.fe, J.fh, 5), back(J.fe, J.fh, 3.4), 4.2, 4.4, k.cuff); c.ell(J.fh, 3.2, 3.2, 3.2, 2); S.rings.forEach((_, i) => S.drawRing(c, i));
-    c.cap(at(ch, cu, 3), hd, 3.2, 3.2, 2); const a = (J.rot - J.ha) * D, q = (x: number, y: number, z = 0) => add(hd, rot2(x, y, z, a)); c.ell(hd, 7.3, 8.6, 7.3, 2, a); c.ell(q(-2.4, 2.6, -.8), 8.6, 8.4, 8.4, 3, a); S.drawHair(c);
-    c.cap(J.ns, J.ne, 4.9, 4.1, k.sleeve); c.cap(J.ne, J.nh, 4.1, 3.3, k.sleeve); c.cap(back(J.ne, J.nh, 5), back(J.ne, J.nh, 3.4), 4.4, 4.6, k.cuff); c.ell(J.nh, 3.3, 3.3, 3.3, 2); k.prop(c, J, q);
-  },
-});
-const SK: Pal[0] = [[198, 130, 104], [246, 194, 160], [255, 228, 202]], BR: Pal[0] = [[146, 94, 28], [222, 166, 56], [255, 230, 136]], LI: Pal[0] = [[176, 172, 188], [232, 230, 236], [255, 255, 255]], LE: Pal[0] = [[48, 32, 40], [84, 58, 58], [132, 98, 86]];
-const coat = (o: Partial<Ring> = {}): Ring => ({ on: 'hip', r1: 7, r2: 7.6, drop: -5, ang: [52, 80, 108, 136, 164, 196, 224, 252, 280, 308], seg: 4, len: 6.6, flare: .34, m: 1, back: 9, trim: 5, legs: true, ...o });
 const volta = helper([Z3, [[74, 36, 104], [116, 62, 152], [172, 116, 204]], SK, [[34, 38, 84], [58, 66, 134], [110, 126, 204]], [[32, 28, 50], [54, 48, 78], [90, 82, 118]], [[140, 70, 34], [212, 122, 62], [255, 194, 128]], LI, LE, [[230, 180, 40], [255, 226, 92], [255, 250, 200]], [[44, 20, 66], [70, 34, 100], [98, 56, 130]]], [coat({ flare: .38 })],
   [[[-1, 9, 5], [58, -20, 0], 3, 4, 4, .9, .6, 3], [[-3, 9, 2], [98, 6, 0], 3, 4.4, 4.2, .9, .55, 3], [[-6, 7, 3], [136, 6, 0], 3, 4.6, 4.2, .9, .5, 3], [[-8, 3, 3], [168, 8, 0], 3, 4.4, 4, .9, .45, 3], [[-7, -1, 4], [204, 8, 0], 3, 4, 3.6, .9, .4, 3], [[1, 8, 6], [10, -30, 0], 2, 3.6, 3.2, 1, .6, 8], [[-4, -9, 3], [196, 8, .1], 6, 4.6, 3, 1.2, .05, 8], [[-4, -10, 0], [214, 8, -.1], 5, 4.6, 3, 1.2, .05, 8]], [[230, 170, 30], [40, 44, 96]],
   { coat: 1, vest: 4, leg: 4, boot: 7, sleeve: 1, cuff: 5, prop(c, J) { c.cap(at(J.ch, J.cu, 7.6, J.s, -3), at(J.ch, J.cu, 7.6, J.f, 3, J.s, 3), 4.3, 4.3, 8); const h = J.fh; for (let i = 0; i < 6; i++) c.cap(at(h, J.cu, i * 2.6 + 1), at(h, J.cu, i * 2.6 + 2.2), 4.2, 4.2, i % 2 ? 6 : 5, 1); c.ell(at(h, J.cu, 18), 2.4, 2.4, 2.4, 8); } });
@@ -103,7 +87,7 @@ const mozi: Model = {
     c.ell(at(o, d, 7.6, [0, 0, 1], 5.4), 4.6, 4.6, 3.4, 5); c.ell(at(o, d, 7.6, [0, 0, 1], 7), 2, 2, 2.6, 11); if (pl > 1) { c.box(add(h, d, 48 + pl * .5), d, pl * .5, 4, 3.6, 11); c.cap(add(h, d, 46 + pl), add(h, d, 50 + pl), 7, 7.6, 5); }
   },
 };
-export const MODELS: Record<string, Model> = { newton, anning, faraday, mozi, volta, darwin, copernicus };
+export const MODELS: Record<string, Model> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes, volta, darwin, copernicus };
 
 const col = (c: number[]) => (255 << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0, K = col([26, 20, 40]), WT = col([255, 255, 255]), LP = col([170, 84, 74]), IN = col([150, 46, 50]), TG = col([226, 110, 100]);
 /** Pixel face on the head, turned with it and hidden where something covers it. mood: n calm, a fierce, x hurt, z closed, s smile. */

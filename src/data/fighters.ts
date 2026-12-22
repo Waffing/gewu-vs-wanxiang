@@ -4,19 +4,23 @@ import { newton } from './roster/newton.ts';
 import { anning } from './roster/anning.ts';
 import { faraday } from './roster/faraday.ts';
 import { mozi } from './roster/mozi.ts';
+import { galileo } from './roster/galileo.ts';
+import { zhangheng } from './roster/zhangheng.ts';
+import { davinci } from './roster/davinci.ts';
+import { archimedes } from './roster/archimedes.ts';
 
-export const FIGHTERS: Record<string, FighterDef> = { newton, anning, faraday, mozi };
+export const FIGHTERS: Record<string, FighterDef> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes };
 export const PROJ: Record<string, ProjSpec> = {
-  well: p(92, [-30, -30, 60, 60], 3, 12, 20, [0, 1.2], 3, 'C', { from: 14, to: 86, pull: [150, 1.75], one: true }, { every: 22 }),
+  well: p(92, [-30, -30, 60, 60], 3, 10, 20, [0, 1.2], 3, 'C', { from: 14, to: 86, pull: [150, 1.75], one: true }, { every: 22 }),
   orb: p(56, [-9, -9, 18, 18], 1, 15, 16, [1.2, 1.4], 3, 'C', { home: 7.5 }),
-  sword: p(84, [-13, -9, 26, 18], 1, 24, 34, [1, 3.2], 4, 'C', { from: 14, home: 13, sup: true }, { fly: true, gd: 5 }),
+  sword: p(84, [-13, -9, 26, 18], 1, 21, 34, [1, 3.2], 4, 'C', { from: 14, wait: 14, home: 13, sup: true }, { fly: true, gd: 5 }),
   orbit: p(40, [-74, -80, 148, 190], 1, 235, 60, [6.5, 8], 18, 'B', { from: 37, sup: true, drag: 36 }, { fly: true, hard: true, gd: 45 }),
-  ammo: p(96, [-17, -17, 34, 34], 3, 28, 22, [3.4, 0], 5, 'S', { vx: 4.7, vy: 2, g: .34, roll: true, solid: true, one: true }, { every: 9 }),
+  ammo: p(96, [-17, -17, 34, 34], 3, 35, 22, [3.4, 0], 5, 'S', { vx: 4.7, vy: 2, g: .34, roll: true, solid: true, one: true }, { every: 9 }),
   dartA: p(60, [-10, -6, 20, 12], 1, 22, 24, [2, 2.4], 4, 'S', { vx: 8.2, vy: -3.4 }, { fly: true }),
   dartB: p(60, [-10, -6, 20, 12], 1, 22, 24, [2, 2.4], 4, 'S', { vx: 7.2, vy: -5.2 }, { fly: true }),
   dartC: p(60, [-10, -6, 20, 12], 1, 22, 24, [2, 2.4], 4, 'S', { vx: 5.8, vy: -6.8 }, { fly: true }),
-  pillar: p(46, [-17, 0, 34, 96], 1, 51, 42, [1.4, 8.8], 8, 'H', { from: 3, to: 16 }, { fly: true, low: true }),
-  ichthyo: p(84, [-92, -34, 200, 72], 6, 27, 30, [6.6, 1.2], 4, 'S', { vx: 7.4, sup: true, from: 4, last: { fly: true, kb: [6, 6.4], stun: 50, hs: 12, lv: 'B', hard: true } }, { every: 8, bind: true, gd: 7 }),
+  pillar: p(46, [-17, 0, 34, 96], 1, 63, 42, [1.4, 8.8], 8, 'H', { from: 3, to: 16 }, { fly: true, low: true }),
+  ichthyo: p(84, [-92, -34, 200, 72], 6, 33, 30, [6.6, 1.2], 4, 'S', { vx: 7.4, sup: true, from: 4, last: { fly: true, kb: [6, 6.4], stun: 50, hs: 12, lv: 'B', hard: true } }, { every: 8, bind: true, gd: 7 }),
   seaA: p(70, [-92, -40, 200, 100], 4, 24, 44, [2.2, 2], 5, 'S', { vx: 10.5, sup: true, from: 2 }, { every: 8, bind: true, gd: 7 }),
   seaB: p(74, [-90, -56, 230, 140], 4, 26, 46, [1.8, 2.2], 5, 'S', { vx: 10.5, sup: true, from: 2 }, { every: 8, bind: true, gd: 7 }),
   seaC: p(64, [-92, -40, 200, 120], 3, 32, 60, [4, 3], 6, 'B', { vx: 13, sup: true, from: 2, last: { fly: true, kb: [7, 8], stun: 60, hs: 18, lv: 'B', hard: true, dmg: 90 } }, { every: 7, bind: true, gd: 9 }),
@@ -24,8 +28,8 @@ export const PROJ: Record<string, ProjSpec> = {
   stakeB: p(24, [-74, -8, 148, 124], 1, 62, 40, [-2.6, 7.8], 9, 'H', { from: 1, to: 7, still: true }, { fly: true }),
   strike: p(26, [-34, -10, 68, 240], 1, 170, 60, [2.4, 8], 16, 'B', { from: 2, to: 9, sup: true, onFoe: 420 }, { fly: true, hard: true, gd: 30 }),
   field: p(76, [-150, -80, 300, 200], 8, 21, 40, [0, 1.6], 4, 'E', { from: 4, sup: true, onFoe: 260, drag: 58, last: { fly: true, kb: [6, 8], stun: 60, hs: 18, lv: 'B', hard: true, dmg: 112 } }, { every: 7, bind: true, gd: 7 }),
-  arrow: p(66, [-14, -5, 28, 10], 1, 20, 20, [2.2, 0], 4, 'S', { vx: 9.6 }),
-  arrowD: p(60, [-12, -8, 24, 16], 1, 19, 24, [1.6, 2.2], 4, 'S', { vx: 7.4, vy: -4.6 }, { fly: true }),
+  arrow: p(66, [-14, -5, 28, 10], 1, 19, 20, [2.2, 0], 4, 'S', { vx: 9.6 }),
+  arrowD: p(60, [-12, -8, 24, 16], 1, 18, 24, [1.6, 2.2], 4, 'S', { vx: 7.4, vy: -4.6 }, { fly: true }),
   wall: p(260, [-14, 0, 28, 92], 1, 34, 30, [3.4, 4.4], 7, 'S', { from: 2, to: 9, one: true, wall: 3 }, { fly: true }),
   stone: { life: 120, box: [-14, -14, 28, 28], max: 0, sup: true, g: .36, lob: 34, burst: 'stoneB' },
   stoneB: p(20, [-52, -24, 104, 110], 1, 128, 60, [2.6, 7.6], 15, 'B', { from: 1, to: 6, sup: true }, { fly: true, hard: true, gd: 30 }),
@@ -33,6 +37,37 @@ export const PROJ: Record<string, ProjSpec> = {
   rainA: p(66, [-100, -56, 220, 150], 4, 24, 44, [1.8, 2], 5, 'S', { vx: 11, sup: true, from: 2 }, { every: 8, bind: true, gd: 7 }),
   rainB: p(66, [-100, -56, 220, 150], 4, 25, 46, [1.8, 2.2], 5, 'S', { vx: 11, sup: true, from: 2 }, { every: 8, bind: true, gd: 7 }),
   rainC: p(60, [-100, -56, 220, 150], 3, 30, 60, [3.4, 3], 6, 'B', { vx: 13, sup: true, from: 2, last: { fly: true, kb: [7, 8], stun: 60, hs: 18, lv: 'B', hard: true, dmg: 92 } }, { every: 7, bind: true, gd: 9 }),
+  glint: p(58, [-14, -8, 28, 16], 1, 23, 21, [2, 0], 4, 'C', { vx: 11 }, { mark: 1 }),
+  glintD: p(50, [-12, -10, 24, 20], 1, 23, 24, [1.6, 2.4], 4, 'C', { vx: 8.6, vy: -6.2 }, { fly: true, mark: 1 }),
+  ballA: p(80, [-15, -15, 30, 30], 1, 26, 34, [1.6, 5.6], 6, 'S', { g: .36, lob: 40 }, { fly: true }),
+  ballB: p(80, [-9, -9, 18, 18], 1, 19, 34, [1.6, 5.6], 5, 'S', { g: .36, lob: 40 }, { fly: true }),
+  bob: p(150, [-17, -17, 34, 34], 3, 21, 26, [3, 3.4], 6, 'S', { from: 8, still: true, one: true, swing: [62, 60, 78] }, { fly: true, every: 26, mark: 1 }),
+  moon: p(96, [-11, -11, 22, 22], 1, 26, 36, [1, 3.4], 4, 'C', { from: 16, wait: 16, home: 12.4, sup: true }, { fly: true, gd: 6, mark: 1 }),
+  jove: p(72, [-130, -70, 260, 180], 6, 22, 44, [0, 1.6], 4, 'C', { from: 6, sup: true, onFoe: 400, drag: 54, last: { fly: true, kb: [6.4, 8], stun: 60, hs: 18, lv: 'B', hard: true, dmg: 88, burn: 22 } }, { every: 9, bind: true, gd: 8 }),
+  hoop: p(74, [-16, -16, 32, 32], 2, 20, 24, [1.6, 0], 5, 'S', { vx: 15, turn: 28 }, { every: 14 }),
+  toad: { life: 900, box: [-14, 0, 28, 26], max: 0, still: true, many: 3, mine: [27, 'toadB'] },
+  toadB: p(24, [-42, -4, 84, 124], 1, 42, 40, [1, 8.4], 8, 'H', { from: 1, to: 8, still: true }, { fly: true, low: true }),
+  waveF: p(40, [-22, 0, 44, 26], 1, 37, 36, [1.6, 7.4], 7, 'H', { vx: 9, sup: true }, { fly: true, low: true, gd: 14 }),
+  waveB: p(40, [-22, 0, 44, 26], 1, 37, 36, [1.6, 7.4], 7, 'H', { vx: -9, sup: true }, { fly: true, low: true, gd: 14 }),
+  ...Object.fromEntries([[9, 0], [8.2, 3.6], [5.6, 7], [0, 8.6], [-5.6, 7], [-8.2, 3.6], [-9, 0]].map(([vx, vy], i) => ['bead' + i, p(60, [-11, -11, 22, 22], 1, 34, 34, [1.6, 4], 5, 'S', { vx, vy, g: .16, sup: true }, { fly: true, gd: 8 })])),
+  dome: p(74, [-120, -70, 240, 190], 7, 20, 44, [0, 1.6], 4, 'C', { from: 6, sup: true, onFoe: 400, drag: 56, last: { fly: true, kb: [6, 8], stun: 60, hs: 18, lv: 'B', hard: true, dmg: 116 } }, { every: 8, bind: true, gd: 7 }),
+  pearlA: p(60, [-9, -9, 18, 18], 1, 16, 24, [1.4, 2.4], 4, 'S', { vx: 2.6, vy: -7 }, { fly: true }),
+  pearlB: p(60, [-9, -9, 18, 18], 1, 16, 24, [1.4, 2.4], 4, 'S', { vx: 5, vy: -6.6 }, { fly: true }),
+  pearlC: p(60, [-9, -9, 18, 18], 1, 16, 24, [1.4, 2.4], 4, 'S', { vx: 7.6, vy: -6 }, { fly: true }),
+  drip: p(90, [-9, -9, 18, 18], 1, 22, 22, [.6, 0], 5, 'S', { from: 14, vy: -5.6, onFoe: 420 }),
+  screw: p(76, [-18, -14, 36, 44], 4, 13, 26, [.9, 3.2], 3, 'S', { vx: 3.6, vy: .9 }, { fly: true, every: 8 }),
+  cart: p(100, [-24, 0, 48, 34], 1, 47, 30, [2.6, 5], 7, 'S', { vx: 5.8, roll: true, one: true }, { fly: true, low: true }),
+  orniA: p(56, [-90, -40, 180, 110], 4, 25, 44, [2, 2], 5, 'S', { vx: 12, sup: true, from: 2 }, { every: 7, bind: true, gd: 7 }),
+  orniB: p(56, [-90, -40, 180, 110], 4, 26, 46, [1.6, 2.2], 5, 'S', { vx: -12, sup: true, from: 2 }, { every: 7, bind: true, gd: 7 }),
+  orniC: p(56, [-100, -56, 200, 140], 3, 30, 60, [3.4, 3], 6, 'B', { vx: 13, sup: true, from: 2, last: { fly: true, kb: [7, 8], stun: 60, hs: 18, lv: 'B', hard: true, dmg: 96 } }, { every: 6, bind: true, gd: 9 }),
+  quillA: p(50, [-10, -7, 20, 14], 1, 15, 24, [1.4, 2.6], 3, 'S', { vx: 9.4, vy: -2.4 }, { fly: true }),
+  quillB: p(50, [-10, -7, 20, 14], 1, 15, 24, [1.4, 2.6], 3, 'S', { vx: 8.4, vy: -4.6 }, { fly: true }),
+  quillC: p(50, [-10, -7, 20, 14], 1, 15, 24, [1.4, 2.6], 3, 'S', { vx: 6.8, vy: -6.4 }, { fly: true }),
+  chute: p(170, [-20, -8, 40, 40], 1, 32, 30, [1.4, 4.4], 6, 'S', { vx: .5, vy: -1.15, one: true, from: 8 }, { fly: true }),
+  jet: p(38, [-30, -18, 60, 36], 3, 15, 22, [5, 0], 4, 'C', { vx: 7.6 }, { every: 6 }),
+  claw: p(48, [-26, 0, 52, 112], 1, 39, 44, [-1.6, 8.2], 8, 'S', { from: 13, to: 19, still: true, onFoe: 250 }, { fly: true }),
+  geyser: p(50, [-34, 0, 68, 220], 5, 26, 44, [.5, 7], 4, 'C', { from: 6, to: 40, sup: true, still: true, onFoe: 330, last: { fly: true, kb: [3.6, 8.6], stun: 56, hs: 14, lv: 'B', dmg: 50 } }, { fly: true, every: 6, gd: 7 }),
+  globe: p(70, [-130, -20, 260, 250], 5, 24, 44, [0, 2.2], 5, 'H', { from: 6, sup: true, onFoe: 380, drag: 50, last: { fly: true, kb: [5.4, 9.6], stun: 60, hs: 20, lv: 'B', hard: true, dmg: 124 } }, { every: 10, bind: true, gd: 9 }),
   volt: p(34, [-10, -30, 150, 78], 3, 16, 46, [0, 0], 6, 'C', { from: 1, to: 26, aid: true }, { every: 8, bind: true, gd: 6 }),
   finch: p(100, [-13, -11, 26, 22], 1, 19, 22, [2.2, 2.6], 3, 'S', { vx: 7, aid: true }, { fly: true, gd: 5 }),
   planet: p(150, [-13, -13, 26, 26], 1, 12, 26, [4.2, 2.6], 5, 'C', { from: 12, ring: 62, aid: true }, { fly: true, gd: 7 }),
@@ -51,6 +86,8 @@ export const MAPS: Record<string, MapDef> = {
   orchard: { id: 'orchard', name: '苹果园天文台', plats: PLATS },
   hall: { id: 'hall', name: '雷雨电学馆', plats: [{ x0: -470, x1: -250, y: 142 }, { x0: -115, x1: 115, y: 78 }, { x0: 250, x1: 470, y: 142 }] },
   city: { id: 'city', name: '墨家机关城', plats: [{ x0: -640, x1: -420, y: 78 }, { x0: -330, x1: -130, y: 142 }, { x0: 130, x1: 330, y: 142 }, { x0: 420, x1: 640, y: 78 }] },
+  sky: { id: 'sky', name: '星空浑天台', plats: [{ x0: -600, x1: -370, y: 142 }, { x0: -290, x1: -90, y: 78 }, { x0: 90, x1: 290, y: 78 }, { x0: 370, x1: 600, y: 142 }] },
+  studio: { id: 'studio', name: '文艺复兴工坊', plats: [{ x0: -480, x1: -270, y: 78 }, { x0: -105, x1: 105, y: 142 }, { x0: 270, x1: 480, y: 78 }] },
 };
 export const HALF = 820;
 /** The furthest apart two fighters can be. */

@@ -8,10 +8,14 @@ const POSE = {
   newton: { hy: 43.5, lean: 10, yaw: 46, nh: [21, -3, 14], w: 64, fh: [-14, 2, -9], nf: [15, 0, 6], ff: [-19, 0, -6], fe: [-1, -.3, -.6] },
   anning: { hy: 41, lean: 8, yaw: 44, nh: [24, -5, 13], fh: [8, -15, 4], w: 62, pull: -16, nf: [14, 0, 6], ff: [-17, 0, -6], fe: [.2, -1, -.3], ne: [-1, -.6, .5] },
   faraday: { hy: 42, lean: 10, yaw: 46, nh: [23, 1, 14], fh: [-12, -4, -9], w: 62, nf: [15, 0, 6], ff: [-18, 0, -6], ne: [-.5, -1, .4] },
+  galileo: { hy: 43.5, lean: 6, yaw: 46, nh: [24, 4, 14], w: 58, fh: [-14, 0, -9], nf: [14, 0, 6], ff: [-17, 0, -6], fe: [-1, -.4, -.6] },
+  zhangheng: { hy: 42, lean: 6, yaw: 44, nh: [25, 4, 14], w: 62, fh: [-13, -6, -9], nf: [14, 0, 6], ff: [-17, 0, -6], ne: [-.8, -.6, .6] },
+  davinci: { hy: 44, lean: 8, yaw: 46, nh: [23, 0, 14], w: 66, fh: [-14, 2, -10], pull: 44, nf: [14, 0, 6], ff: [-17, 0, -6], fe: [-1, -.3, -.6] },
+  archimedes: { hy: 42, lean: 6, yaw: 44, nh: [22, -6, 14], fh: [10, -14, 2], w: 66, pull: -20, nf: [14, 0, 6], ff: [-17, 0, -6], fe: [.2, -1, -.3], ne: [-1, -.6, .5] },
   mozi: { hy: 43, lean: 4, yaw: 44, nh: [22, 1, 14], fh: [-10, -10, -8], w: 72, nf: [13, 0, 6], ff: [-16, 0, -6], ne: [-.8, -.6, .6] },
 };
 /** Locks that would hang across the painted eyes. */
-const SKIP = { anning: [1], mozi: [1] };
+const SKIP = { anning: [1], mozi: [1], galileo: [1], zhangheng: [1], davinci: [1] };
 /** The same volumes, k times as large. */
 class Big extends Raster {
   constructor(k, ox, oy) { super(W, H, ox, oy); this.k = k; this.Q = new Float32Array(3e3); }
