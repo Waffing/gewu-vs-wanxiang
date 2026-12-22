@@ -40,13 +40,19 @@ export class Raster {
     for (let j = this.py0; j < this.py1; j++) { const Y = this.oy - j - .5 - cy; for (let i = this.px0, q = j * w + i; i < this.px1; i++, q++) { const X = i + .5 - this.ox - cx, u = e0 * X + e1 * Y, v = e2 * X + e3 * Y, t = 1 - u - v; if (u < -.04 || v < -.04 || t < -.04) continue; const zz = u * az + v * bz + t * cz; if (zz <= z[q]) continue;
       const n0 = u * N[a] + v * N[b] + t * N[c], n1 = u * N[a + 1] + v * N[b + 1] + t * N[c + 1], n2 = u * N[a + 2] + v * N[b + 2] + t * N[c + 2], l = (n2 < 0 ? -1 : 1) / Math.max(1e-4, Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2)); z[q] = zz; nx[q] = n0 * l; ny[q] = n1 * l; nz[q] = n2 * l; this.m[q] = n2 < 0 ? back : m; } }
   }
+  private bp = new Float32Array(12); private bn = new Float32Array(12);
+  /** Block with sharp edges. u and v are unit directions in the picture plane, the third side points at the viewer. */
+  box(c: V, u: V, hu: number, hv: number, hw: number, m: number) {
+    const l = Math.hypot(u[0], u[1]) || 1, ux = u[0] / l, uy = u[1] / l, A: V[] = [[ux * hu * l, uy * hu * l, u[2] * hu], [-uy * hv, ux * hv, -.18 * hv], [.16 * hw, .2 * hw, hw]], P = this.bp, N = this.bn;
+    for (let k = 0; k < 3; k++) for (const g of [1, -1]) { const n = A[k], z = n[2] * g; if (z <= 0 && k < 2 && !(n[0] * g * .16 + n[1] * g * .2 < 0)) continue; if (k === 2 && g < 0) continue; const L = Math.hypot(...n), a = A[(k + 1) % 3], b = A[(k + 2) % 3]; for (let q = 0; q < 4; q++) { const s = q === 1 || q === 2 ? 1 : -1, t = q > 1 ? 1 : -1; for (let d = 0; d < 3; d++) { P[q * 3 + d] = c[d] + n[d] * g + a[d] * s + b[d] * t; N[q * 3 + d] = n[d] * g / L; } } for (let q = 2; q < 12; q += 3) N[q] = Math.max(N[q], .25); this.tri(P, N, 0, 1, 2, m, m); this.tri(P, N, 0, 2, 3, m, m); }
+  }
   /** Three hard tones, one cast shadow, inner contours and an outer outline. dir keeps the light at the left when the figure is mirrored. */
-  shade(pal: Uint32Array, flat: number, dir: 1 | -1 = 1) {
-    const { w, z, px, m } = this, lx = LX * dir, S = [3, 5, 7.5, 10.5, 14], off = S.map((t) => Math.round(-LY * t) * w + Math.round(lx * t)), lim = S.map((t) => LZ * t + 2.6), mx = S.map((t) => Math.round(lx * t)), my = S.map((t) => Math.round(-LY * t));
+  shade(pal: Uint32Array, flat: number, dir: 1 | -1 = 1, k = 1) {
+    const ed = 4.2 * Math.min(k, 1.7), { w, z, px, m } = this, lx = LX * dir, S = [3, 5, 7.5, 10.5, 14].map((t) => t * k), off = S.map((t) => Math.round(-LY * t) * w + Math.round(lx * t)), lim = S.map((t) => LZ * t + 2.6 * k), mx = S.map((t) => Math.round(lx * t)), my = S.map((t) => Math.round(-LY * t));
     const x0 = Math.max(1, this.x0), x1 = Math.min(w - 1, this.x1), y0 = Math.max(1, this.y0), y1 = Math.min(this.h - 1, this.y1);
     for (let j = y0; j < y1; j++) for (let i = x0, q = j * w + i; i < x1; i++, q++) {
       const zz = z[q]; if (zz < -9000) continue; let tone = 0; const li = this.nx[q] * lx + this.ny[q] * LY + this.nz[q] * LZ; if (li > .16) { tone = li > .7 ? 2 : 1; for (let s = 0; s < 5; s++) { const X = i + mx[s], Y = j + my[s]; if (X >= 0 && X < w && Y >= 0 && z[q + off[s]] > zz + lim[s]) { tone = 0; break; } } }
-      const mt = m[q]; if (tone === 0 && (flat >> mt & 1)) tone = 1; const e = zz + 4.2; px[q] = pal[mt * 4 + (z[q - 1] > e || z[q + 1] > e || z[q - w] > e || z[q + w] > e ? 3 : tone)];
+      const mt = m[q]; if (tone === 0 && (flat >> mt & 1)) tone = 1; const e = zz + ed; px[q] = pal[mt * 4 + (z[q - 1] > e || z[q + 1] > e || z[q - w] > e || z[q + w] > e ? 3 : tone)];
     }
     this.x0 = Math.max(0, this.x0 - 1); this.y0 = Math.max(0, this.y0 - 1); this.x1 = Math.min(w, this.x1 + 1); this.y1 = Math.min(this.h, this.y1 + 1);
     for (let j = Math.max(1, this.y0); j < Math.min(this.h - 1, this.y1); j++) for (let i = Math.max(1, this.x0), q = j * w + i; i < Math.min(w - 1, this.x1); i++, q++) if (z[q] < -9000 && (z[q - 1] > -9000 || z[q + 1] > -9000 || z[q - w] > -9000 || z[q + w] > -9000)) px[q] = INK;

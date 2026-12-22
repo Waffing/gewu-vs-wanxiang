@@ -48,10 +48,10 @@ const anning: Model = {
 };
 
 // ---------------------------------------------------------------- helpers called with O
-interface Kit { coat: number; vest: number; leg: number; boot: number; sleeve: number; cuff: number; prop(c: Raster, J: Joints, q: (x: number, y: number, z?: number) => V): void }
+interface Kit { coat: number; vest: number; leg: number; boot: number; sleeve: number; cuff: number; alt?: Record<number, Pal[0]>; blade?: Model['blade']; prop(c: Raster, J: Joints, q: (x: number, y: number, z?: number) => V): void }
 /** One body plan for the assistants; colours, hair, coat and props set them apart. Materials: 1 coat 2 skin 3 hair 4 dark 5 brass 6 linen 7 leather 8 accent 9 lining. */
 const helper = (pal: Pal, rings: Ring[], strands: Strand[], face: Model['face'], k: Kit): Model => ({
-  dim: { ...DIM, spine: 20, shw: 8.4 }, pal: pack(pal), alt: pack(pal), flat: 1 << 8, tcol: 'w', weapon: false, face, rings, strands, blade: (J) => [J.nh, J.nh],
+  dim: { ...DIM, spine: 20, shw: 8.4 }, pal: pack(pal), alt: mk(pal, k.alt ?? {}), flat: 1 << 8, tcol: 'w', weapon: !!k.blade, face, rings, strands, blade: k.blade ?? ((J) => [J.nh, J.nh]),
   draw(c, J, _p, S) {
     const { hip, up, mid, ch, cu, hd, f, s, hf, hs } = J; for (const e of ['f', 'n'] as const) { const m = mix(J[`${e}k`], J[`${e}a`], .3); c.cap(J[`${e}l`], J[`${e}k`], 5.8, 4.6, k.leg); c.cap(J[`${e}k`], m, 4.6, 4.4, k.leg); c.cap(m, J[`${e}a`], 4.6, 3.6, k.boot); c.cap(J[`${e}q`], J[`${e}t`], 3.1, 2.4, k.boot); }
     c.cap(hip, at(hip, up, 4), 6.4, 6.2, k.leg); c.cap(at(hip, up, 5), mid, 6.2, 7, k.vest, .85); c.cap(mid, ch, 7, 7.9, k.vest, .85); c.cap(at(hip, up, 4.6, hs, -4.8), at(hip, up, 4.6, hs, 4.8), 4.6, 4.6, 7); c.ell(at(hip, up, 4.6, hf, 7), 1.9, 2, 1.6, 5); c.cap(at(hip, up, 7, hf, 4.4), at(ch, cu, 3, f, 5.6), 2.2, 3, 6); for (const g of [1, -1]) c.cap(at(hip, up, 6, hf, 3.6, hs, 5 * g), at(ch, cu, 4, f, 4, s, 6.4 * g), 2.2, 2.8, k.coat);
@@ -71,7 +71,39 @@ const darwin = helper([Z3, [[104, 112, 60], [156, 162, 92], [208, 210, 142]], SK
 const copernicus = helper([Z3, [[122, 28, 44], [184, 46, 58], [232, 104, 96]], SK, [[34, 26, 40], [62, 48, 66], [112, 92, 112]], [[44, 34, 54], [72, 56, 84], [112, 92, 124]], BR, LI, LE, [[244, 170, 60], [255, 220, 110], [255, 250, 210]], [[66, 14, 34], [104, 26, 44], [140, 48, 62]]], [coat({ ang: [30, 62, 96, 130, 164, 196, 230, 264, 298, 330], seg: 5, len: 7, flare: .28, closed: true, trim: 5 }), { on: 'ch', r1: 5.8, r2: 9.4, drop: -7, ang: [40, 80, 122, 160, 200, 238, 280, 320], seg: 2, len: 6, flare: .6, m: 1, back: 9, trim: 5, w: 1 }],
   [[[0, 8, 5], [-20, -30, 0], 3, 3.2, 3.4, 1.2, .5, 3], [[-3, 6, 7], [-46, -20, 0], 3, 3.4, 3.2, 1.2, .45, 3], [[-6, 2, 5], [228, 10, 0], 5, 4.8, 4.4, 1.6, .1, 3], [[-6, -1, 1], [238, 8, 0], 5, 4.8, 4.4, 1.6, .1, 3], [[-4, -2, 7], [256, 4, 0], 4, 4.4, 3.4, 1.4, .14, 3]], [[206, 128, 40], [52, 40, 56]],
   { coat: 1, vest: 4, leg: 4, boot: 7, sleeve: 1, cuff: 5, prop(c, J) { const o = at(J.nh, J.cu, 9); c.ell(o, 3.6, 3.6, 3.6, 8); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, b = (i + 1) / 14 * Math.PI * 2; c.cap([o[0] + Math.cos(a) * 8, o[1] + Math.cos(a) * 2 + Math.sin(a) * 1.4, o[2] + Math.sin(a) * 8], [o[0] + Math.cos(b) * 8, o[1] + Math.cos(b) * 2 + Math.sin(b) * 1.4, o[2] + Math.sin(b) * 8], .7, .7, 5); } } });
-export const MODELS: Record<string, Model> = { newton, anning, volta, darwin, copernicus };
+
+// ---------------------------------------------------------------- Faraday: waistcoat, coil gauntlets, a long scarf and a bar magnet
+const faraday = helper([Z3, [[150, 70, 26], [226, 138, 44], [255, 206, 112]], SK, [[74, 40, 34], [128, 74, 50], [192, 126, 80]], [[28, 32, 62], [46, 56, 100], [84, 100, 156]], [[130, 58, 34], [206, 108, 62], [255, 188, 134]], LI, [[40, 28, 40], [70, 50, 60], [116, 90, 92]], [[22, 104, 136], [50, 180, 202], [178, 248, 246]], [[92, 38, 26], [138, 62, 38], [178, 96, 56]], [[136, 28, 36], [214, 56, 52], [255, 138, 112]], [[104, 114, 142], [172, 184, 206], [240, 246, 255]]],
+  [coat({ ang: [100, 124, 148, 172, 190, 214, 238, 262], seg: 5, len: 6.8, flare: .42 })],
+  [[[0, 8, 6], [24, -34, 0], 3, 3.6, 3.4, 1, .5, 3], [[-2, 7, 7], [-10, -36, .1], 3, 3, 3.2, 1, .5, 3], [[-2, 9, 2], [118, -10, 0], 3, 3.8, 4, .9, .45, 3], [[-5, 7, 3], [152, -8, 0], 3, 4.2, 4, .9, .42, 3], [[-7, 3, 3], [182, -6, 0], 3, 4, 3.8, .9, .4, 3], [[-7, -1, 4], [208, -4, 0], 3, 3.8, 3.4, .9, .35, 3], [[-5, -9, 3], [184, 5, .1], 7, 6, 3.6, 2.4, .035, 8], [[-5, -10, -1], [204, 5, -.1], 7, 5.4, 3.6, 2.2, .035, 8]], [[230, 138, 40], [92, 52, 38]],
+  { coat: 1, vest: 1, leg: 4, boot: 7, sleeve: 6, cuff: 7, alt: { 1: [[34, 74, 92], [58, 122, 142], [120, 194, 204]], 3: [[120, 96, 60], [186, 158, 96], [240, 218, 150]], 8: [[140, 36, 60], [210, 70, 88], [255, 158, 150]], 9: [[20, 46, 62], [34, 72, 92], [58, 104, 124]] }, blade: (J) => [add(J.nh, J.wd, 4), add(J.nh, J.wd, 29)],
+    prop(c, J) {
+      c.cap(at(J.ch, J.cu, 7.8, J.s, -4), at(J.ch, J.cu, 7.8, J.f, 3, J.s, 4), 4.8, 4.8, 8); c.cap(at(J.ch, J.cu, 6, J.f, 6.4, J.s, 2), at(J.mid, J.cu, 0, J.f, 7.4, J.s, 2.6), 2.8, 2.2, 8);
+      for (const [e, h] of [[J.ne, J.nh], [J.fe, J.fh]] as [V, V][]) for (let i = 0; i < 4; i++) c.cap(mix(e, h, .3 + i * .15), mix(e, h, .36 + i * .15), 4.9 - i * .2, 4.9 - i * .2, i % 2 ? 7 : 5);
+      const h = J.nh, d = J.wd; c.cap(add(h, d, -5), add(h, d, 4), 1.8, 1.8, 7); const n: V = [-d[1], d[0], 0], U = (a: number): V => at(h, d, 13 - Math.sin(a) * 7, n, Math.cos(a) * 6.2); for (let i = 0; i < 6; i++) c.cap(U(i * Math.PI / 6), U((i + 1) * Math.PI / 6), 2.7, 2.7, 10); for (const g of [1, -1]) { c.cap(at(h, d, 13, n, 6.2 * g), at(h, d, 22, n, 6 * g), 2.7, 2.7, 10); c.cap(at(h, d, 23, n, 6 * g), at(h, d, 28, n, 6 * g), 2.7, 2.6, 11); } c.ell(add(h, d, 5), 2.2, 2.2, 2.6, 5);
+    } });
+
+// ---------------------------------------------------------------- Mozi: plain robe, rust sash and the box that turns into anything
+const MP: Pal = [Z3, [[36, 42, 66], [66, 76, 110], [114, 130, 170]], [[190, 122, 92], [238, 184, 144], [255, 220, 184]], [[28, 24, 38], [54, 48, 68], [106, 98, 126]], [[78, 62, 58], [126, 106, 92], [182, 162, 136]], [[128, 84, 30], [204, 148, 58], [255, 224, 138]], [[176, 166, 160], [230, 224, 212], [255, 253, 244]], [[46, 32, 36], [80, 56, 52], [128, 96, 78]], [[146, 52, 28], [214, 94, 42], [255, 164, 92]], [[104, 36, 26], [160, 62, 36], [208, 104, 62]], [[118, 70, 40], [186, 122, 66], [244, 192, 120]], [[72, 42, 36], [118, 74, 50], [170, 118, 78]]];
+const mozi: Model = {
+  dim: { ...DIM, spine: 20.5, shw: 8.6, blade: 48, grip: true }, pal: pack(MP), alt: mk(MP, { 1: [[84, 62, 50], [142, 112, 84], [204, 174, 132]], 8: [[30, 84, 84], [48, 138, 130], [124, 206, 186]], 9: [[24, 58, 64], [38, 94, 98], [72, 140, 138]], 3: [[70, 66, 84], [120, 116, 140], [188, 186, 206]] }), flat: 0, tcol: 'o', weapon: true, face: [[150, 92, 40], [40, 34, 50]],
+  rings: [{ on: 'hip', r1: 7, r2: 7.8, drop: -5, ang: [16, 52, 88, 124, 160, 200, 236, 272, 308, 344], seg: 4, len: 7, flare: .4, m: 1, back: 9, trim: 9, legs: true, closed: true }],
+  strands: [[[1, 8, 5], [-4, -34, 0], 3, 3, 3, 1, .5, 3], [[-2, 7, 7], [-40, -26, .1], 3, 3.4, 3, 1, .45, 3], [[-5, 3, 7], [262, 6, .1], 4, 4, 2.8, .9, .2, 3], [[-4, 13, 1], [190, 18, 0], 5, 5, 3.6, 1, .1, 3], [[-4, 13, -1], [206, 16, -.1], 5, 4.8, 3.4, 1, .1, 3], [[-5, 11, 3], [196, 12, .2], 4, 4.4, 1.8, 1, .06, 8]],
+  blade: (J, p) => [add(J.nh, J.wd, 16 + p[39] * .5), add(J.nh, J.wd, 52 + p[39])],
+  draw(c, J, p, S) {
+    const { hip, up, mid, ch, cu, hd, f, s, hf, hs } = J;
+    for (const k of ['f', 'n'] as const) { const l = J[`${k}l`], q = J[`${k}k`], a = J[`${k}a`]; c.cap(l, q, 6, 4.8, 4); c.cap(q, a, 4.8, 3.6, 4); for (const t of [.45, .7, .95]) c.cap(mix(q, a, t - .06), mix(q, a, t), 4.6 - t * .5, 4.5 - t * .5, 6); c.cap(J[`${k}q`], J[`${k}t`], 3, 2.4, 7); }
+    c.cap(hip, at(hip, up, 4), 6.8, 6.6, 1); c.cap(at(hip, up, 5), mid, 6.8, 7.4, 1, .85); c.cap(mid, ch, 7.4, 8.4, 1, .85); c.cap(at(hip, up, 5.6, hs, -5), at(hip, up, 5.6, hs, 5), 5.3, 5.3, 8); c.cap(at(hip, up, 7, hs, -5), at(hip, up, 7, hs, 5), 5, 5, 9);
+    c.cap(at(ch, cu, 8, f, 2, s, -5), at(mid, cu, -1, f, 6.4, s, 3.4), 2.2, 2.6, 6); c.cap(at(ch, cu, 8, f, 3.4, s, 5.4), at(mid, cu, -2, f, 6.8, s, -2), 2.4, 2.6, 9); c.cap(at(hip, up, 4, hf, 6.8, hs, 4), at(hip, up, -9, hf, 9, hs, 5), 1.7, 2.4, 8);
+    const sleeve = (a: V, e: V, h: V) => { c.cap(a, e, 5, 4.8, 1); c.cap(e, mix(e, h, .5), 4.7, 5.6, 1); c.cap(mix(e, h, .46), mix(e, h, .54), 5.9, 6, 9); c.cap(mix(e, h, .56), mix(e, h, .82), 3.6, 3.2, 6); c.cap(mix(e, h, .84), h, 2.8, 2.8, 2); c.ell(h, 3.4, 3.4, 3.4, 2); };
+    sleeve(J.fs, J.fe, J.fh); S.drawRing(c, 0); c.cap(at(ch, cu, 3), hd, 3.3, 3.3, 2); c.cap(at(ch, cu, 7.8, s, -3), at(ch, cu, 7.8, f, 2.4, s, 3), 4, 4, 6);
+    const a = (J.rot - J.ha) * D, q = (x: number, y: number, z = 0) => add(hd, rot2(x, y, z, a)); c.ell(hd, 7.4, 8.7, 7.4, 2, a); c.ell(q(-2.3, 2.7, -.8), 8.6, 8.4, 8.4, 3, a); c.ell(q(-3, 12.6), 5, 4.6, 5, 3, a); c.cap(q(-2.6, 8.8), q(-2.8, 10), 4.4, 4.2, 8); c.cap(q(-10, 13.6, 2), q(4, 12, 3), .9, .9, 5); S.drawHair(c);
+    sleeve(J.ns, J.ne, J.nh); c.ell(at(J.ns, cu, 1.6, s, 1.6), 6.4, 5, 5.4, 10, a); c.ell(at(J.ns, cu, 2, s, 4), 2, 2, 3.4, 5);
+    const h = J.nh, d = J.wd, pl = p[39], o = add(h, d, 28); c.cap(add(h, d, -4), add(h, d, 8), 1.8, 1.8, 7); c.box(o, d, 21, 8, 6.6, 10); for (const t of [-18, -1, 16]) c.box(add(o, d, t), d, 1.9, 8.7, 7.2, t === -1 ? 11 : 5);
+    c.ell(at(o, d, 7.6, [0, 0, 1], 5.4), 4.6, 4.6, 3.4, 5); c.ell(at(o, d, 7.6, [0, 0, 1], 7), 2, 2, 2.6, 11); if (pl > 1) { c.box(add(h, d, 48 + pl * .5), d, pl * .5, 4, 3.6, 11); c.cap(add(h, d, 46 + pl), add(h, d, 50 + pl), 7, 7.6, 5); }
+  },
+};
+export const MODELS: Record<string, Model> = { newton, anning, faraday, mozi, volta, darwin, copernicus };
 
 const col = (c: number[]) => (255 << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0, K = col([26, 20, 40]), WT = col([255, 255, 255]), LP = col([170, 84, 74]), IN = col([150, 46, 50]), TG = col([226, 110, 100]);
 /** Pixel face on the head, turned with it and hidden where something covers it. mood: n calm, a fierce, x hurt, z closed, s smile. */

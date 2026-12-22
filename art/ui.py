@@ -79,7 +79,7 @@ def logo():
 
 
 def build():
-    r = {'clock': clock(), 'f0': flask(False), 'f1': flask(True), 'f2': flask(True, ((176, 78, 30), (242, 146, 60), (255, 226, 160))), 'shadow': shadow(), 'ring': ringui(), 'logo': logo()}
+    r = {'clock': clock(), 'f0': flask(False), 'f1': flask(True), 'f2': flask(True, ((176, 78, 30), (242, 146, 60), (255, 226, 160))), 'f3': flask(True, ((24, 116, 132), (62, 200, 212), (204, 252, 255))), 'f4': flask(True, ((128, 34, 40), (214, 70, 52), (255, 176, 130))), 'shadow': shadow(), 'ring': ringui(), 'logo': logo()}
     for i in range(10): r[f'd{i}'] = digit(i, 3, [(255, 255, 240, 255), (255, 232, 140, 255), (250, 176, 60, 255), (226, 112, 40, 255)]); r[f't{i}'] = plain(i, 2, (58, 30, 46, 255))
     return r
 

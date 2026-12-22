@@ -65,7 +65,7 @@ export class Soft {
       P[0] = R[0]; P[1] = R[1]; P[2] = R[2]; for (let i = 3; i < n * 3; i += 3) { const x = P[i] - P[i - 3], y = P[i + 1] - P[i - 2], z = P[i + 2] - P[i - 1], g = s[3] / (sqrt(x * x + y * y + z * z) + 1e-6); P[i] = P[i - 3] + x * g; P[i + 1] = P[i - 2] + y * g; P[i + 2] = P[i - 1] + z * g; }
     }
   }
-  private tmp = new Float32Array(24); private nat = new Float32Array(16);
+  private tmp = new Float32Array(30); private nat = new Float32Array(16);
   /** Keeps cloth out of the ground at height g (in the figure's frame). */
   floor(g: number) { for (const o of this.rings) for (let i = 1; i < o.P.length; i += 3) if (o.P[i] < g + 1.5) o.P[i] = g + 1.5; }
   drawRing(c: Raster, i: number) {
