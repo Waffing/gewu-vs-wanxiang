@@ -11,7 +11,7 @@ import fx from '../assets/fx.png?inline';
 const SRC: Record<string, string> = { ui, stage1, stage2, stage3, stage4, stage5, faces, fx };
 export type Frame = [number, number, number, number, number, number];
 interface Sheet { frames: Frame[]; names: Record<string, number> }
-type Alts = Record<'newton' | 'anning' | 'faraday' | 'mozi' | 'galileo' | 'zhangheng' | 'davinci' | 'archimedes', { alt: [number[], number[]][] }>;
+type Alts = Record<'newton' | 'anning' | 'faraday' | 'mozi' | 'galileo' | 'zhangheng' | 'davinci' | 'archimedes' | 'franklin' | 'alhazen' | 'lovelace' | 'mendeleev', { alt: [number[], number[]][] }>;
 export interface Meta extends Alts { fx: { frames: Frame[]; anims: Record<string, [number, number]> }; stage1: Sheet; stage2: Sheet; stage3: Sheet; stage4: Sheet; stage5: Sheet; faces: Sheet; ui: Sheet }
 const img = (n: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('图片加载失败：' + n)); i.src = SRC[n]; });
 

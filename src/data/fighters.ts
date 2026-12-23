@@ -8,10 +8,14 @@ import { galileo } from './roster/galileo.ts';
 import { zhangheng } from './roster/zhangheng.ts';
 import { davinci } from './roster/davinci.ts';
 import { archimedes } from './roster/archimedes.ts';
+import { franklin } from './roster/franklin.ts';
+import { alhazen } from './roster/alhazen.ts';
+import { lovelace } from './roster/lovelace.ts';
+import { mendeleev } from './roster/mendeleev.ts';
 import { equip } from './combos/index.ts';
 import { SHOTS2 } from './combos/shots.ts';
 
-export const FIGHTERS: Record<string, FighterDef> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes };
+export const FIGHTERS: Record<string, FighterDef> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes, franklin, alhazen, lovelace, mendeleev };
 for (const id in FIGHTERS) equip(id, FIGHTERS[id].moves);
 export const PROJ: Record<string, ProjSpec> = {
   ...SHOTS2,

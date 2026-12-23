@@ -66,6 +66,11 @@ export class Sound {
       case 'leave': N('bandpass', 2600, 700, .18, .3, { a: .03 }); break;
       case 'wipe': N('bandpass', 380, 3000, .26, .85, { a: .11, q: 1.1 }); break;
       case 'stamp': N('lowpass', 1500, 110, .20, .62); T('sine', 150, 46, .22, .66); T('triangle', 1175, 1175, .20, .10, { w: .02 }); break;
+      case 'punch': T('square', 1500, 900, .025, .16); N('highpass', 3600, 2200, .03, .34); T('triangle', 300, 170, .05, .34); break;
+      case 'deal1': case 'deal2': case 'deal3': { const f = [988, 1319, 1760][+n[4] - 1]; N('bandpass', 2600, 5200, .05, .3, { q: 2 }); T('triangle', f, f * 1.01, .2, .2); T('sine', f * 2, f * 2, .12, .07, { w: .03 }); break; }
+      case 'cast': [659, 880, 1109, 1480].forEach((f, i) => T('triangle', f, f * 1.02, .3, .15, { w: i * .03 })); N('bandpass', 700, 4200, .3, .4, { a: .06 }); T('sine', 110, 52, .3, .5); break;
+      case 'glass': [1976, 2637, 3520].forEach((f, i) => T('sine', f, f * .99, .3 - i * .06, .12, { a: .01 })); N('highpass', 5200, 7600, .08, .14); break;
+      case 'shatter': N('highpass', 4200, 7600, .16, .5); [2489, 3136, 2093].forEach((f, i) => T('triangle', f, f * .9, .1, .12, { w: i * .025 })); N('lowpass', 1600, 200, .16, .5); break;
       case 'tech': T('triangle', 700, 1400, .09, .18); break;
       case 'deny': T('square', 170, 130, .10, .10); break;
       case 'ui': T('triangle', 880, 1100, .06, .20); break;
@@ -77,8 +82,9 @@ export class Sound {
     }
   }
   event(e: Ev) {
-    const m: Record<string, string> = { guard: 'guard', break: 'break', armor: 'guard', dash: 'dash', jump: 'jump', jump2: 'jump', land: 'land', floor: 'floor', slam: 'quake', wallhit: 'floor', phase: 'phase', vanish: 'phase', burst: 'burst', tech: 'tech', deny: 'deny', super: 'super', trans: 'trans', untrans: 'phase', ready: 'ready', fight: 'fight', ko: 'ko', rock: 'floor', rise: 'wood', block: 'wood', tip: 'tip', counter: 'thunder', refl: 'refl', grab: 'grab', warp: 'warp', sweep: 'wipe', aid: 'call', aidEnd: 'leave' };
-    if (e.k === 'hit') this.play('hit' + e.s); else if (e.k === 'se') this.play(e.s!); else if (e.k === 'boom') this.play(e.s === 'stoneB' ? 'quake' : e.s === 'toadB' ? 'croak' : 'blast'); else if (e.k === 'mark') { if (e.x !== undefined) this.play('star' + Math.min(4, e.v ?? 1)); else if (!e.v) this.play('star0'); } else if (m[e.k]) { this.play(m[e.k]); if (e.k === 'super' && (e.v ?? 0) >= 300) this.play('domain'); }
+    const m: Record<string, string> = { guard: 'guard', break: 'break', armor: 'guard', dash: 'dash', jump: 'jump', jump2: 'jump', land: 'land', floor: 'floor', slam: 'quake', wallhit: 'floor', phase: 'phase', vanish: 'phase', burst: 'burst', tech: 'tech', deny: 'deny', super: 'super', trans: 'trans', untrans: 'phase', ready: 'ready', fight: 'fight', ko: 'ko', rock: 'floor', rise: 'wood', block: 'wood', tip: 'tip', counter: 'thunder', refl: 'refl', grab: 'grab', warp: 'warp', cast: 'cast', echo: 'glass', sweep: 'wipe', aid: 'call', aidEnd: 'leave' };
+    if (e.k === 'hit') this.play('hit' + e.s); else if (e.k === 'se') this.play(e.s!); else if (e.k === 'boom') this.play(e.s === 'stoneB' ? 'quake' : e.s === 'toadB' ? 'croak' : e.s === 'skyF' ? 'thunder' : e.s === 'engineB' ? 'floor' : /^(jarB|naB|flaskB)$/.test(e.s ?? '') ? 'shatter' : 'blast');
+    else if (e.k === 'card') this.play(e.s === 'el' ? 'deal' + ((e.v ?? 0) + 1) : 'punch'); else if (e.k === 'run') this.play('gear'); else if (e.k === 'mark') { if (e.x !== undefined) this.play('star' + Math.min(4, e.v ?? 1)); else if (!e.v) this.play('star0'); } else if (m[e.k]) { this.play(m[e.k]); if (e.k === 'super' && (e.v ?? 0) >= 300) this.play('domain'); }
   }
   /** An original eight-bar battle loop in D minor. */
   music(on: boolean, soft = false) { if (on === this.on && soft === this.soft) return; this.on = on; this.soft = soft; clearInterval(this.timer); if (!on || !this.c) return; this.step = 0; this.at = this.c.currentTime + .08; this.timer = window.setInterval(() => this.pump(), 60); }

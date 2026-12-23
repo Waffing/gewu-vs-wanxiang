@@ -2,9 +2,9 @@ import type { FighterDef } from '../../sim/types.ts';
 import { h } from '../kit.ts';
 export const mozi: FighterDef = {
   id: 'mozi', name: '墨子', title: '守城的机关师', years: '约前468–约前376', camp: 'wanxiang', field: '力学 · 机关', note: '守得稳，木墙挡住飞来的招式，再用连弩和投石反击。', color: '#b4582c', color2: '#ffdca8',
-  pow: 1.01, speed: 3.9, jump: 8.6, weight: 1.05, trans: { name: '机关兽', text: '木兽跟在身边，攻击命中时一起扑上去', kind: 'shot', shot: 'beast', cd: 34, dx: -64, dy: 2 },
+  pow: 1.02, speed: 3.9, jump: 8.6, weight: 1.05, trans: { name: '机关兽', text: '木兽跟在身边，攻击命中时一起扑上去', kind: 'shot', shot: 'beast', cd: 34, dx: -64, dy: 2 },
   ai: {
-    heavy: true, pace: [1, 1.15, 0.93, 0.87], lean: { U: [0.81, 1.16, 0.59, 0.77], SU: [0.92, 1.1, 0.81, 1.01], J: [0.83, 1.02, 0.96, 1.42], SJ: [0.71, 0.79, 0.74, 0.58], FL: [0.56, 1.43, 1.06, 1.03], WJ: [1.18, 0.74, 0.67, 1.05] },
+    heavy: true, pace: [1.1, 1.04, 0.71, 1.7], lean: { U: [0.78, 0.69, 1, 0.66], SU: [0.68, 0.41, 1.35, 1.01], J: [0.99, 0.78, 1.66, 1.42], SJ: [0.87, 1.38, 2.51, 0.69], FL: [0.52, 0.4, 0.71, 0.68], WJ: [0.6, 1.54, 0.79, 1.09] },
     near: [[34, 'J'], [18, 'SJ'], [14, 'WJ'], [9, 'RL'], [8, 'RK'], [10, 'SU'], [8, 'WU'], [5, 'K']], mid: [[26, 'U'], [16, 'SU'], [10, 'SJ'], [10, 'WU'], [10, 'R12'], [16, 'FL'], [9, 'FK'], [6, 'F10']], far: [[30, 'U'], [16, 'SU'], [10, 'WU'], [14, 'WI'], [20, 'F8 FL'], [12, 'F16']],
     route: { j1: [[1, 'J']], j2: [[1, 'J']], j3: [[5, 'WJ'], [4, 'J'], [2, 'SJ']], j4: [[1, 'U'], [1, 'FL']], sj: [[1, 'U'], [1, 'FL']], wj: [[4, 'FK'], [2, 'U'], [1, 'FL']], u: [[4, 'FL'], [6, '']], su: [[1, 'U']], au: [[1, 'FK']] },
     sup: { j3: 'I', j4: 'WI', sj: 'WI', wj: 'WI', u: 'WI', su: 'WI', aj: 'I' }, wall: 'SU',

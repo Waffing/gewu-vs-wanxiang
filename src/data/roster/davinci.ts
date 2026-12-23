@@ -2,9 +2,9 @@ import type { FighterDef } from '../../sim/types.ts';
 import { h } from '../kit.ts';
 export const davinci: FighterDef = {
   id: 'davinci', name: '达芬奇', title: '画出翅膀的人', years: '1452–1519', camp: 'wanxiang', field: '工程 · 解剖 · 绘画', note: '人在天上才厉害：能跳三次，会滑翔，空中招最多。', color: '#e0567a', color2: '#ffe0d6',
-  pow: 1.05, speed: 4.45, jump: 9, weight: .94, jumps: 3, glide: 1.25, airMax: 6, trans: { name: '鸟翼', text: '能连跳五次，空中招更重', kind: 'wing', cd: 0 },
+  pow: 1.02, speed: 4.45, jump: 9, weight: .94, jumps: 3, glide: 1.25, airMax: 6, trans: { name: '鸟翼', text: '能连跳五次，空中招更重', kind: 'wing', cd: 0 },
   ai: {
-    pace: [0.81, 0.66, 0.83, 0.91], lean: { FK: [1, 0.58, 1.02, 1.18], U: [1.77, 0.82, 1.11, 0.89], SU: [1.75, 1.58, 0.93, 1.11], FL: [0.91, 0.8, 1.07, 0.68], WJ: [1.05, 1.16, 0.94, 0.98], J: [0.92, 1.66, 1.15, 0.93] },
+    pace: [0.75, 0.71, 1.44, 1.19], lean: { FK: [0.49, 0.6, 0.54, 0.79], U: [1.09, 0.41, 0.7, 1.19], SU: [2.51, 1.14, 1.03, 2.51], FL: [0.54, 1.2, 1.51, 1.68], WJ: [0.86, 1.15, 2.51, 0.82], J: [0.4, 2.51, 1.67, 0.93] },
     near: [[38, 'J'], [16, 'WJ'], [13, 'SJ'], [10, 'K'], [10, 'WU'], [7, 'RK'], [6, 'RL']], mid: [[24, 'FK'], [18, 'U'], [14, 'SU'], [18, 'FL'], [10, 'FK F6 K'], [10, 'WU'], [8, 'F10']], far: [[24, 'SU'], [22, 'U'], [22, 'F8 FL'], [16, 'FK F18 U'], [16, 'F16']],
     route: { j1: [[1, 'J']], j2: [[1, 'J']], j3: [[7, 'WJ'], [3, 'J']], j4: [[1, 'U'], [1, 'FL']], sj: [[1, 'WU'], [1, 'FL']], wj: [[4, 'FK'], [2, 'U'], [1, 'FL']], u: [[4, 'FL'], [6, '']], su: [[1, 'FL']], wu: [[1, 'FJ']], au: [[1, 'FK']] },
     sup: { j3: 'I', j4: 'I', sj: 'I', wj: 'WI', u: 'I', su: 'I', aj2: 'I', aj3: 'I' },

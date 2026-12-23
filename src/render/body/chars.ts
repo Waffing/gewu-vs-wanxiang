@@ -2,6 +2,7 @@ import { Raster, pack, type Pal, type V } from './raster.ts';
 import { add, at, rot2, type Joints } from './rig.ts';
 import { BR, D, DIM, LE, LI, SK, Z3, back, coat, helper, mix, mk, type Model } from './model.ts';
 import { archimedes, davinci, galileo, zhangheng } from './chars2.ts';
+import { alhazen, franklin, lovelace, mendeleev } from './chars3.ts';
 
 // ---------------------------------------------------------------- Newton
 const NP: Pal = [Z3, [[22, 40, 92], [38, 76, 152], [84, 134, 210]], [[196, 130, 104], [244, 194, 158], [255, 226, 198]], [[136, 140, 178], [202, 208, 232], [248, 250, 255]], [[38, 32, 54], [62, 56, 84], [100, 92, 124]], [[146, 94, 28], [222, 166, 56], [255, 230, 136]], [[170, 178, 204], [228, 234, 244], [255, 255, 255]], [[34, 24, 32], [62, 44, 50], [108, 82, 78]], [[96, 172, 214], [178, 232, 250], [255, 255, 255]], [[92, 24, 40], [150, 42, 56], [206, 80, 84]]];
@@ -87,7 +88,7 @@ const mozi: Model = {
     c.ell(at(o, d, 7.6, [0, 0, 1], 5.4), 4.6, 4.6, 3.4, 5); c.ell(at(o, d, 7.6, [0, 0, 1], 7), 2, 2, 2.6, 11); if (pl > 1) { c.box(add(h, d, 48 + pl * .5), d, pl * .5, 4, 3.6, 11); c.cap(add(h, d, 46 + pl), add(h, d, 50 + pl), 7, 7.6, 5); }
   },
 };
-export const MODELS: Record<string, Model> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes, volta, darwin, copernicus };
+export const MODELS: Record<string, Model> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes, franklin, alhazen, lovelace, mendeleev, volta, darwin, copernicus };
 
 const col = (c: number[]) => (255 << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0, K = col([26, 20, 40]), WT = col([255, 255, 255]), LP = col([170, 84, 74]), IN = col([150, 46, 50]), TG = col([226, 110, 100]);
 /** Pixel face on the head, turned with it and hidden where something covers it. mood: n calm, a fierce, x hurt, z closed, s smile. */

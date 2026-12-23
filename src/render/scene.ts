@@ -1,18 +1,19 @@
 import { AIDS, FIGHTERS, HALF, MAPS, PROJ } from '../data/fighters.ts';
 import type { Ev, Fighter, World } from '../sim/types.ts';
-import { AID_MAX, def, hitBox, hurtBox, moveOf, projBox } from '../sim/world.ts';
+import { AID_MAX, def, element, hitBox, hurtBox, moveOf, projBox } from '../sim/world.ts';
 import type { Assets } from './assets.ts';
 import { BLUE, Bigs, DUST, GOLD, PALE, tones } from './big.ts';
 import type { Body } from './body/actor.ts';
 import { Figure, bust } from './figure.ts';
 import type { Gl, Tex } from './gl.ts';
 import { Domain } from './domain.ts';
-import { BIGFX, MATTER } from './moves.ts';
+import { BIGFX, ELEM, MATTER, PLASMA, spark } from './moves.ts';
 import { SHOT as SHOT1, lifeOf, line } from './shots.ts';
 import { SHOT2 } from './shots2.ts';
+import { SHOT3, gathered } from './shots3.ts';
 import { STAGES } from './stages.ts';
 
-const SHOT = { ...SHOT1, ...SHOT2 };
+const SHOT = { ...SHOT1, ...SHOT2, ...SHOT3 };
 interface Fx { a: string; x: number; y: number; t: number; d: number; f: number; r?: number; s?: number; vx?: number; vy?: number; g?: number; back?: boolean; tint?: number[]; mix?: number[]; al?: number; add?: boolean; follow?: Fighter; ox?: number; oy?: number; fr?: number; spin?: number; life?: number; /** Goes away when its maker leaves this move. */ mv?: string }
 export interface Look { fx: number; shake: number; boxes: boolean; touch: boolean; safe: [number, number, number, number]; pre: [string, string]; post: [string, string]; train: boolean; hud: boolean; half: boolean; key: string }
 /** A character posing on the select screen, with a little programme of moves. */
@@ -28,6 +29,10 @@ const SHOWS: Record<string, [string, string, number][][]> = {
   zhangheng: [[['move', 'j1', 11], ['move', 'j2', 11], ['move', 'j3', 13], ['move', 'j4', 38]], [['move', 'u', 42]], [['win', 'win', 120]], [['move', 'sj', 38]]],
   davinci: [[['move', 'j1', 9], ['move', 'j2', 9], ['move', 'j3', 14], ['move', 'j4', 36]], [['move', 'wj', 36]], [['win', 'win', 120]], [['move', 'u', 38]]],
   archimedes: [[['move', 'j1', 13], ['move', 'j2', 13], ['move', 'j3', 16], ['move', 'j4', 43]], [['move', 'wj', 44]], [['win', 'win', 120]], [['move', 'sj', 46], ['move', 'sj2', 50]]],
+  franklin: [[['move', 'j1', 11], ['move', 'j2', 10], ['move', 'j3', 14], ['move', 'j4', 36]], [['move', 'wu', 46]], [['win', 'win', 120]], [['move', 'sj', 36], ['move', 'wj', 38]]],
+  alhazen: [[['move', 'j1', 11], ['move', 'j2', 11], ['move', 'j3', 14], ['move', 'j4', 38]], [['move', 'wj', 38]], [['win', 'win', 120]], [['move', 'u', 36]]],
+  lovelace: [[['move', 'j1', 9], ['move', 'j2', 9], ['move', 'j3', 12], ['move', 'j4', 36]], [['move', 'wj', 37]], [['win', 'win', 120]], [['move', 'u', 34]]],
+  mendeleev: [[['move', 'j1', 12], ['move', 'j2', 11], ['move', 'j3', 14], ['move', 'j4', 38]], [['move', 'wj', 39]], [['win', 'win', 120]], [['move', 'su', 38]]],
   volta: [[['aid', 'call', 78]]], darwin: [[['aid', 'call', 78]]], copernicus: [[['aid', 'call', 78]]],
 };
 
@@ -35,13 +40,14 @@ const SHOWS: Record<string, [string, string, number][][]> = {
 const STYLE: Record<string, { flask: string; blow: [string, number]; ring?: [string, number]; pet?: string; wide?: number }> = {
   newton: { flask: 'f1', blow: ['j4', 40], ring: ['orb', 2] }, anning: { flask: 'f2', blow: ['j3', 40], ring: ['shard', 6], wide: 138 }, faraday: { flask: 'f3', blow: ['j5', 38], ring: ['zap', 4] }, mozi: { flask: 'f4', blow: ['j4', 42], wide: 128, ring: ['chip', 5], pet: 'beast' },
   galileo: { flask: 'f5', blow: ['j4', 38], ring: ['moon', 4] }, zhangheng: { flask: 'f6', blow: ['j4', 40], ring: ['bead', 5], wide: 128 }, davinci: { flask: 'f7', blow: ['j4', 38], ring: ['quill', 5] }, archimedes: { flask: 'f8', blow: ['j4', 45], ring: ['ballB', 3] },
+  franklin: { flask: 'f9', blow: ['j4', 38], ring: ['key', 4] }, alhazen: { flask: 'f10', blow: ['j4', 40], ring: ['lentil', 5] }, lovelace: { flask: 'f11', blow: ['j4', 38], ring: ['cog', 5] }, mendeleev: { flask: 'f12', blow: ['j4', 40], ring: ['elem', 3], wide: 132 },
 };
 /** Effects that stay with whoever made them, or that play in their own way. v is the number given in the move. */
 const FXO: Record<string, (v: number, up: boolean) => Partial<Fx>> = {
   ballA: (v) => ({ life: v, d: 99, s: 2, spin: .12 }), venus: (v) => ({ life: v, d: 4.4 }), gust: (v) => ({ life: v, d: 2.6 }), vitru: (v) => ({ life: v, d: 3, back: true }), helix: (v) => ({ life: v, d: 2.2 }), float: (v) => ({ life: v, d: 5 }), mirror: (v) => ({ life: v, d: 4 }), beam: (v) => ({ life: v, d: 2 }), pulley: (v) => ({ life: v, d: 4 }),
-  arc: (v, up) => ({ life: v, d: 2, r: up ? -.72 : 0 }), railF: () => ({ life: 18, d: 3 }), coil: (v) => ({ life: v, d: 3 }), cage: (v) => ({ life: v, d: 4 }), kite: (v) => ({ life: v, d: 4, back: true }), ptero: (v) => ({ life: v, d: 4, back: true }), prism: () => ({ life: 20, d: 8 }), lance: () => ({ d: 2.2 }),
+  harp: (v) => ({ life: v, d: 4 }), camera: (v) => ({ life: v, d: 5 }), tower: (v) => ({ life: v, d: 2.4, back: true }), arc: (v, up) => ({ life: v, d: 2, r: up ? -.72 : 0 }), railF: () => ({ life: 18, d: 3 }), coil: (v) => ({ life: v, d: 3 }), cage: (v) => ({ life: v, d: 4 }), kite: (v) => ({ life: v, d: 4, back: true }), ptero: (v) => ({ life: v, d: 4, back: true }), prism: () => ({ life: 20, d: 8 }), lance: () => ({ d: 2.2 }),
 };
-const HELD = new Set(['ballA', 'venus', 'gust', 'vitru', 'helix', 'float', 'mirror', 'beam', 'pulley']);
+const HELD = new Set(['ballA', 'venus', 'gust', 'vitru', 'helix', 'float', 'mirror', 'beam', 'pulley', 'harp', 'camera', 'tower']);
 const altOf = (w: World, i: number) => i === 1 && (w.team ? w.team[0].ids : [w.f[0].id]).includes(w.f[1].id);
 
 export class Scene {
@@ -77,17 +83,19 @@ export class Scene {
   add(a: string, x: number, y: number, d = 3, f = 1, o: Partial<Fx> = {}) { if (this.fx.length < 150) this.fx.push({ a, x, y, t: 0, d, f, ...o }); }
   /** Used by the pictures of shots. */ last = 0; grain = 1.3; count(n: string) { return this.as.meta.fx.anims[n][1]; } line(x0: number, y0: number, x1: number, y1: number) { line(this, x0, y0, x1, y1, 4, [.1, .07, .16]); line(this, x0, y0, x1, y1, 2, [.86, .7, .46]); }
   bits(a: string, n: number, x: number, y: number, v: number, o: Partial<Fx> = {}) { n = Math.round(n * this.look.fx); for (let i = 0; i < n; i++) this.add(a, x, y, 99, Math.random() < .5 ? 1 : -1, { vx: (Math.random() - .5) * v * 2, vy: Math.random() * v + v * .3, g: .3, fr: i, spin: (Math.random() - .5) * .3, life: 34 + Math.random() * 18, ...o }); }
+  wire(x0: number, y0: number, x1: number, y1: number, w: number, c: number[], a = 1) { line(this, x0, y0, x1, y1, w, c, a); } mirror(o: number, x: number, y: number, face: number, k: number, a: number, dark: number) { const g = this.fig[o]; if (!g) return; g.refresh(); g.image(x, y, face, k, { a, mix: [.16, .18, .42, dark] }); }
+  /** The element whose turn it is, and how long ago each side last gathered something. */ el = [0, 0]; private got = [99, 99];
   look: Look = { fx: 1, shake: 1, boxes: false, touch: false, safe: [0, 0, 0, 0], pre: ['', ''], post: ['', ''], train: false, hud: false, half: false, key: 'O' };
 
   on(e: Ev, w: World) {
     const x = e.x ?? 0, y = e.y ?? 0, f = e.f ?? 1;
     switch (e.k) {
       case 'hit': {
-        const o = w.f[e.i!], a = w.f[1 - e.i!], big = e.s === 'B', hv = e.s === 'H', sup = o.cSup && (a.st === 'move' && FIGHTERS[a.id].moves[a.mv]?.cat === 3 || w.pr.some((p) => p.o === a.i && PROJ[p.k].sup)), own = tones(rgb(def(a).color)), H = e.r ?? 6, B = this.big, soon = this.clock - this.noise[e.i!] < 9;
+        const o = w.f[e.i!], a = w.f[1 - e.i!], big = e.s === 'B', hv = e.s === 'H', sup = o.cSup && (a.st === 'move' && FIGHTERS[a.id].moves[a.mv]?.cat === 3 || w.pr.some((p) => p.o === a.i && PROJ[p.k].sup)), own = sup && a.id === 'franklin' ? PLASMA : tones(rgb(def(a).color)), H = e.r ?? 6, B = this.big, soon = this.clock - this.noise[e.i!] < 9;
         if (sup) { if (!soon || big) { const z = big ? 210 : 135; B.add('power', x, y + (big ? 26 : 8), z, z * (big ? .8 : .72), big ? 46 : 26, own); B.add('burst', x, y, z * .5, z * .5, big ? 24 : 16, own); if (big) { B.add('ring', x, y, 230, 170, 26, own); B.add('wave', x, o.y + 30, 260, 34, 34, own); } this.noise[e.i!] = this.clock; } else B.add('burst', x, y, 44, 44, 11, own); }
         else if (big) { B.add('burst', x, y, 128, 128, H + 14, own); B.add('power', x + f * 26, y, 118, 92, H + 12, own, { back: true }); B.add('ring', x, y, 150, 124, 24, own); }
         else if (hv) { B.add('burst', x, y, 98, 98, H + 10, e.s === 'H' && a.tr ? own : GOLD); B.add('ring', x, y, 92, 76, 18, GOLD, { back: true }); }
-        else B.add('burst', x, y, soon ? 34 : 52, soon ? 34 : 52, soon ? 9 : 15, e.s === 'E' ? BLUE : e.s === 'C' ? PALE : GOLD);
+        else B.add('burst', x, y, soon ? 34 : 52, soon ? 34 : 52, soon ? 9 : 15, e.s === 'E' ? spark(a.id) : e.s === 'C' ? PALE : GOLD);
         if (e.s === 'E') this.add('zap', x + (Math.random() - .5) * 22, y + (Math.random() - .5) * 30, 2, f, { s: 1.1, r: Math.random() * 6 }); if (e.s === 'C') this.add('cut', x, y, 2, f, { s: 1.5, r: (Math.random() - .5) * 2.4 }); if (!soon) this.bits('spark', big ? 12 : hv ? 8 : 4, x, y, big ? 8 : hv ? 6 : 4, { d: 6, life: big || hv ? 30 : 20 }); if (!sup) this.noise[e.i!] = this.clock;
         this.shake = Math.max(this.shake, big ? 13 : hv ? 8 : 3); this.hurtT[e.i!] = big || hv ? 6 : 4; this.bar[e.i!] = big ? 12 : hv ? 9 : 6; if (big) this.punch = .09; else if (hv) this.punch = Math.max(this.punch, .045); this.fig[e.i!]?.a.push('kick', -f * -o.face * -1 * (big ? 11 : hv ? 9 : 5)); if (big) this.blink(sup ? .8 : .6, sup ? own[1].map((v) => Math.min(1, v + .25)) : [1, 1, 1]); else if (hv) this.blink(.34, [1, 1, .94]);
         const c = this.combo[1 - e.i!]; c.n = o.cN; c.d = o.cD; c.t = 80; if (e.d) this.tips.push({ s: '反击', x, y: y + 26, t: 0, c: '#ffd76a' }); break;
@@ -103,8 +111,12 @@ export class Scene {
       case 'mark': if (e.x !== undefined) { this.add('gring', x, y, 1.8, 1, { s: 1.2 }); if (e.v === 4 && this.stars[e.i!] < 4) this.tips.push({ s: '四星', x, y: y + 40, t: 0, c: '#e6c8ff' }); } else if (e.v === 0 && this.stars[e.i!] > 1) { const o = w.f[e.i!]; this.bits('spark', 6, o.x, o.y + 56, 4, { d: 6, life: 22 }); } this.stars[e.i!] = e.v ?? 0; break;
       case 'limit': this.tips.push({ s: '保护', x, y: y + 70, t: 0, c: '#d8d8e8' }); break;
       case 'tech': this.add('gring', x, y + 12, 2); this.tips.push({ s: e.v ? '挣脱' : '受身', x, y: y + 60, t: 0, c: '#b4f5c0' }); break;
+      case 'card': { const o = w.f[e.i!]; this.got[e.i!] = 0; if (o.id === 'mendeleev') { this.big.add('ring', x + o.face * 24, y + 60, 46, 46, 16, ELEM[e.v ?? 0]); if (o.deck.length === 3) this.tips.push({ s: '满手', x, y: y + 146, t: 0, c: '#b8f2ff' }); } else { this.add('card', x + o.face * 30, y + 56, 99, o.face, { vx: -o.face * 1.2, vy: 4, g: .2, spin: .2, life: 24, s: .8 }); if (o.deck.length === 4) this.tips.push({ s: '孔打满', x, y: y + 146, t: 0, c: '#e4ffb0' }); } break; }
+      case 'cast': { const v = e.v ?? 0, o = w.f[e.i!], c = v < 3 ? ELEM[v] : PALE; this.big.add('flare', x + o.face * 20, y + 56, 130, 130, 26, c, { back: true }); this.big.add('ring', x, y + 50, 150, 130, 24, c); this.blink(.4, c[1]); this.shake = Math.max(this.shake, 7); this.tips.push({ s: ['三张钠', '三张铜', '三张氖', '合金'][v], x, y: y + 112, t: 0, c: ['#ffd98a', '#9af5dc', '#ffb0b4', '#e0f4ff'][v] }); break; }
+      case 'echo': this.big.add('flare', x, y + 48, 58, 58, 12, PALE, { back: true }); break;
+      case 'run': this.big.add('ring', x, y + 44, 60, 60, 14, MATTER.lovelace); this.bits('spark', 3, x, y + 50, 3, { d: 6, life: 18 }); break;
       case 'counter': this.add('zap', x, y, 3, 1, { s: 1.7 }); this.big.add('burst', x, y, 100, 100, 24, BLUE); this.big.add('ring', x, y, 130, 104, 22, BLUE); this.blink(.4, [.7, .95, 1]); this.shake = 9; this.punch = .08; this.tips.push({ s: '反制！', x, y: y + 44, t: 0, c: '#aef2ff' }); break;
-      case 'boom': if (e.s === 'toadB') { this.add('dustB', x, y, 2.6); this.shake = Math.max(this.shake, 4); } else if (e.s === 'stoneB') { this.big.add('burst', x, y + 24, 110, 100, 22, GOLD); this.big.add('wave', x, Math.max(0, y - 30) + 26, 170, 32, 34, DUST); this.add('ringF', x, 2 + Math.max(0, y - 30), 2.4); this.add('dustB', x, Math.max(0, y - 20), 3); this.bits('shard', 8, x, y + 8, 5); this.shake = 9; this.punch = .05; } else { this.big.add('burst', x, y + 26, 78, 78, 18, BLUE); this.bits('spark', 8, x, y + 30, 5, { d: 6, life: 22 }); this.shake = Math.max(this.shake, 7); } break;
+      case 'boom': if (e.s === 'toadB') { this.add('dustB', x, y, 2.6); this.shake = Math.max(this.shake, 4); } else if (e.s === 'stoneB') { this.big.add('burst', x, y + 24, 110, 100, 22, GOLD); this.big.add('wave', x, Math.max(0, y - 30) + 26, 170, 32, 34, DUST); this.add('ringF', x, 2 + Math.max(0, y - 30), 2.4); this.add('dustB', x, Math.max(0, y - 20), 3); this.bits('shard', 8, x, y + 8, 5); this.shake = 9; this.punch = .05; } else if (e.s === 'skyF') { this.add('zap', x, y, 2.4, 1, { s: 1.2 }); } else { this.big.add('burst', x, y + 26, 78, 78, 18, BLUE); this.bits('spark', 8, x, y + 30, 5, { d: 6, life: 22 }); this.shake = Math.max(this.shake, 7); } break;
       case 'rise': this.add('dustB', x, y, 2.6); this.bits('chip', 4, x, y + 10, 3); break;
       case 'block': this.add('guard', x, y, 2, 1, { r: Math.random() * 6 }); this.bits('chip', 3, x, y, 3); break;
       case 'sweep': this.swp = 1; break;
@@ -119,7 +131,7 @@ export class Scene {
       case 'burst': this.big.add('power', x, y, 140, 120, 34, GOLD); this.big.add('ring', x, y, 180, 150, 24, GOLD); this.blink(.55, [1, .92, .7]); this.shake = 11; break;
       case 'floor': { const v = e.v ?? 0; this.add(v > 6 ? 'dustB' : 'dust', x, y, 3, 1, { s: v > 9 ? 1.4 : 1 }); if (v > 9) { this.big.add('wave', x, y + 17, v > 12.5 ? 120 : 84, v > 12.5 ? 24 : 17, 26, DUST); if (v > 12.5) { this.add('crack', x, y, 3); this.bits('shard', 6, x, y + 4, 6); } } this.shake = Math.max(this.shake, Math.min(11, v * .7)); break; }
       case 'wallhit': this.big.add('burst', x, y, 60, 60, 16, GOLD); this.big.add('ring', x, y, 40, 90, 18, PALE); this.shake = 9; break;
-      case 'slam': { const o = w.f[e.i!]; if (o && o.st === 'move' && FIGHTERS[o.id].moves[o.mv]?.cat === 3) { this.big.add('boom', x, y + 40, 150, 130, 40, tones(rgb(def(o).color))); this.big.add('ring', x, y + 40, 220, 160, 26, tones(rgb(def(o).color))); } } this.add('crack', x, y, 3); this.add('ringF', x, y + 2, 2.4); this.add('dustB', x, y, 3, 1, { s: 1.4 }); this.big.add('wave', x, y + 24, 165, 30, 32, DUST); this.bits('shard', 7, x, y + 4, 6); this.shake = 11; break;
+      case 'slam': { const o = w.f[e.i!]; if (o && o.st === 'move' && FIGHTERS[o.id].moves[o.mv]?.cat === 3) { const q = o.id === 'franklin' ? PLASMA : tones(rgb(def(o).color)); this.big.add(o.id === 'franklin' ? 'burst' : 'boom', x, y + 40, 150, 130, 40, q); this.big.add('ring', x, y + 40, 220, 160, 26, q); } } this.add('crack', x, y, 3); this.add('ringF', x, y + 2, 2.4); this.add('dustB', x, y, 3, 1, { s: 1.4 }); this.big.add('wave', x, y + 24, 165, 30, 32, DUST); this.bits('shard', 7, x, y + 4, 6); this.shake = 11; break;
       case 'rock': this.add('dust', x, 0, 3); this.bits('shard', 4, x, 8, 4); break;
       case 'pop': { const q = SHOT[e.s ?? '']; if (q) { if (q.pop) { this.bits(q.pop[0], q.pop[1], x, y + 4, 2.8, q.pop[0] === 'spark' ? { d: 6, life: 20 } : {}); this.add('spark', x, y + 4, 2); } break; } } if (e.s === 'wall') { this.bits('chip', 10, x, y + 40, 4.4); this.add('dustB', x, y, 2.6); } else if (e.s === 'beast') { this.bits('chip', 5, x, y + 24, 3.4); this.add('smoke', x, y, 2.2, 1, { s: .8 }); } else if (e.s?.startsWith('arrow')) { this.bits('chip', 2, x, y + 2, 2.4); this.add('spark', x, y, 2); } else if (e.s === 'stake') this.add('zap', x, y + 36, 2.2); else if (e.s === 'ammo') { this.bits('shard', 6, x, y, 3.4); this.add('dust', x, y - 14, 3); } else if (e.s === 'sword' || e.s === 'orb') this.add('spark', x, y, 2); else if (e.s?.startsWith('dart')) { this.bits('shard', 2, x, y + 2, 2); this.add('spark', x, y + 2, 2); } else if (e.s === 'finch') { this.bits('leaf', 3, x, y, 2); this.add('spark', x, y, 2); } else if (e.s === 'planet') { this.bits('shard', 3, x, y, 2.4); this.add('spark', x, y, 2, 1, { s: 1.6 }); } else if (e.s === 'well') this.add('ring', x, y, 1.6, 1, { s: .5 }); break;
       case 'fx': {
@@ -158,7 +170,7 @@ export class Scene {
     const sup = w.frz > 0 && w.by >= 0, sea = w.f.some((f) => f.id === 'anning' && f.st === 'move' && f.mv === 'si' && f.t > 41 && f.t < 116) || w.pr.some((p) => p.k.startsWith('sea')), si = w.f.some((f) => f.mv === 'si' && f.t > 2 && f.t < 100);
     this.dark += ((this.dom ? 0 : sup ? 1 : si ? .7 : w.f.some((f) => f.st === 'move' && FIGHTERS[f.id].moves[f.mv].cat === 3) ? .45 : 0) - this.dark) * (sup ? .4 : .14); this.sea += ((sea ? 1 : 0) - this.sea) * .09; this.hudK = Math.min(1, this.hudK + .035);
     w.f.forEach((f, i) => {
-      const g = this.fig[i]!; g.tick(f, w.f[1 - i].y); const fast = f.st === 'dash' || f.st === 'phase' || f.ghost > 0 || (f.st === 'move' && FIGHTERS[f.id].moves[f.mv].cat === 3) || (f.tr && Math.abs(f.vx) > 2); if (this.look.fx > .3 && fast && (f.st === 'dash' ? w.t % 2 : w.t % 3) === 0 && f.hs === 0) { g.refresh(); g.ghost(f, rgb(def(f).color), f.st === 'dash' ? 11 : 14); }
+      this.el[i] = element(w, f); this.got[i]++; const g = this.fig[i]!; g.tick(f, w.f[1 - i].y); const fast = f.st === 'dash' || f.st === 'phase' || f.ghost > 0 || (f.st === 'move' && FIGHTERS[f.id].moves[f.mv].cat === 3) || (f.tr && Math.abs(f.vx) > 2); if (this.look.fx > .3 && fast && (f.st === 'dash' ? w.t % 2 : w.t % 3) === 0 && f.hs === 0) { g.refresh(); g.ghost(f, rgb(def(f).color), f.st === 'dash' ? 11 : 14); }
       this.swing(f, g);
       if (f.st === 'run' && f.hs === 0) { this.foot[i] += Math.abs(f.vx); if (this.foot[i] > 54) { this.foot[i] = 0; this.add('dust', f.x - f.face * 12, f.y, 2, f.face, { s: .5, al: .8 }); } } else this.foot[i] = 40;
       if (f.aid) this.aid[i]!.tick({ id: f.help, x: f.aid.x, y: f.aid.y, vx: 0, vy: 0, face: f.aid.face, st: 'aid', an: 'call', at: f.aid.t, hs: 0 }, 0);
@@ -256,10 +268,10 @@ export class Scene {
     const g = this.gl, X = this.as.meta.fx, F = this.as.tex.fx, D = def(f), fig = this.fig[f.i]!; let x = f.x; if (f.hs > 0 && (f.st === 'hurt' || f.st === 'fly' || f.st === 'guardhit' || f.st === 'stun')) x += (f.hs % 2 ? 1 : -1) * Math.min(3, 1 + f.hs * .25);
     if (f.tr) { const [o, n] = X.anims.aura, a = X.frames[o + Math.floor(this.clock / 4) % n]; g.quad(F, a[0], a[1], a[2], a[3], x, f.y, a[4], a[5], { tint: rgb(D.color), a: .55 }); }
     const Y = STYLE[f.id], ring = Y.ring; if (f.tr && Y.pet && f.trCd < 14 && f.st !== 'ko') { const a = Math.min(1, (14 - f.trCd) / 10), [o, n] = X.anims[Y.pet], q = X.frames[o + (Math.abs(f.vx) > 1 ? Math.floor(this.clock / 4) % n : 0)]; g.quad(F, q[0], q[1], q[2], q[3], x - f.face * 52, f.y + (Math.abs(f.vx) > 1 ? 0 : Math.sin(this.clock * .06) * .8), q[4], q[5], { sx: f.face * .8, sy: .8, a }); }
-    const orbit = (front: boolean) => { if (!f.tr || !ring) return; const [kind, n] = ring; for (let i = 0; i < n; i++) { const a = this.clock * .07 + i * Math.PI * 2 / n, s = Math.sin(a); if ((s > 0) !== front) continue; const m = X.anims[kind][1], q = X.frames[X.anims[kind][0] + (kind === 'zap' ? 1 + Math.floor(this.clock / 5 + i) % 3 : i % m)], z = ({ zap: .5, chip: 1.3, moon: .8, bead: .6, quill: .7, ballB: .8 } as Record<string, number>)[kind] ?? 1; g.quad(F, q[0], q[1], q[2], q[3], x + Math.cos(a) * 32, f.y + 46 + s * 10 + Math.sin(this.clock * .05 + i) * 4, q[4], q[5], { r: kind === 'orb' || kind === 'moon' ? 0 : a, sx: z, sy: z }); } };
+    const orbit = (front: boolean) => { if (!f.tr || !ring) return; const [kind, n] = ring; for (let i = 0; i < n; i++) { const a = this.clock * .07 + i * Math.PI * 2 / n, s = Math.sin(a); if ((s > 0) !== front) continue; const m = X.anims[kind][1], q = X.frames[X.anims[kind][0] + (kind === 'zap' ? 1 + Math.floor(this.clock / 5 + i) % 3 : i % m)], z = ({ zap: .5, chip: 1.3, moon: .8, bead: .6, quill: .7, ballB: .8, lentil: .8, cog: .8, elem: .75 } as Record<string, number>)[kind] ?? 1; g.quad(F, q[0], q[1], q[2], q[3], x + Math.cos(a) * 32, f.y + 46 + s * 10 + Math.sin(this.clock * .05 + i) * 4, q[4], q[5], { r: kind === 'orb' || kind === 'moon' || kind === 'elem' ? 0 : a, sx: z, sy: z }); } };
     const lit = (front: boolean) => { for (let i = 0; i < f.mk; i++) { const a = -this.clock * .06 + i * Math.PI * 2 / f.mk, s = Math.sin(a); if ((s > 0) !== front || (f.mkT < 90 && f.mkT > 0 && this.clock % 10 < 4)) continue; const q = X.frames[X.anims.moon[0] + i % 4]; g.quad(F, q[0], q[1], q[2], q[3], x + Math.cos(a) * 25, f.y + 98 + s * 7, q[4], q[5], { sx: .62, sy: .62 }); } }; lit(false);
     orbit(false); const wh = this.hurtT[f.i] > 1 ? .8 : f.st === 'burst' ? .4 : w.frz > 0 && w.by === f.i ? .12 : 0, mix = wh ? [1, 1, 1, wh] : f.tired && f.stCd === 0 && this.clock % 16 < 8 ? [.5, .3, .6, .3] : f.st === 'phase' ? [...rgb(D.color), .7] : undefined;
-    const dk = w.rules.side?.[f.i]?.dark; fig.draw(x, f.y, f.face, { mix: mix ?? (dk ? [.34, .2, .62, .18 + .08 * Math.sin(this.clock * .07)] : undefined), tint: dk ? [.38, .34, .6] : undefined, a: f.st === 'phase' ? .6 : 1 }); orbit(true); lit(true);
+    const dk = w.rules.side?.[f.i]?.dark; fig.draw(x, f.y, f.face, { mix: mix ?? (dk ? [.34, .2, .62, .18 + .08 * Math.sin(this.clock * .07)] : undefined), tint: dk ? [.38, .34, .6] : undefined, a: f.st === 'phase' ? .6 : 1 }); orbit(true); lit(true); if (this.mode === 'fight' && f.st !== 'ko') gathered(this, f, this.el[f.i], w.frz > 0 || w.ph === 'intro' ? .4 : 1, this.got[f.i]);
     if (f.st === 'stun') for (let i = 0; i < 3; i++) { const a = this.clock * .12 + i * 2.1, q = X.frames[X.anims.spark[0] + 2]; g.quad(F, q[0], q[1], q[2], q[3], x + Math.cos(a) * 17, f.y + 92 + Math.sin(a) * 5, q[4], q[5], { s: 1 } as object); }
   }
   private shots(w: World, back: boolean) {
