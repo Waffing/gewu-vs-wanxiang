@@ -18,6 +18,8 @@ export class Figure {
   refresh() { if (!this.dirty) return; this.dirty = false; this.a.draw(); this.copy(0, this.a.r); }
   private quad(i: number, x: number, y: number, face: number, sx: number, sy: number, o: { a?: number; mix?: number[]; tint?: number[]; r?: number }) { const [dx, dy] = this.at(i), b = this.box[i]; if (b.x1 <= b.x0) return; this.gl.quad(this.tex, dx + b.x0, dy + b.y0, b.x1 - b.x0, b.y1 - b.y0, x, y, OX - b.x0, OY - b.y0, { sx: face * sx, sy, ...o }); }
   draw(x: number, y: number, face: number, o: { a?: number; mix?: number[]; tint?: number[] } = {}, k = 1) { this.quad(0, x, y, face, this.a.sx * k, this.a.sy * k, o); }
+  /** Turned upside down, feet in the air. */
+  image(x: number, y: number, face: number, k: number, o: { a?: number; mix?: number[] }) { this.quad(0, x, y + 98 * k, face, this.a.sx * k, -this.a.sy * k, o); }
   ghosts() { for (const g of this.trail) this.quad(g.s, g.x, g.y, g.face, g.sx, g.sy, { a: .62 * (1 - g.t / g.n), mix: [g.c[0] * .5 + .1, g.c[1] * .5 + .1, g.c[2] * .5 + .16, .62] }); }
 }
 /** Head and shoulders of a character as a small picture, for icons. */

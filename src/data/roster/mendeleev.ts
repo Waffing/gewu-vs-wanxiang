@@ -1,0 +1,36 @@
+import type { FighterDef } from '../../sim/types.ts';
+import { h } from '../kit.ts';
+export const mendeleev: FighterDef = {
+  id: 'mendeleev', name: '门捷列夫', title: '给元素排座位的人', years: '1834–1907', camp: 'wanxiang', field: '化学', note: '钠、铜、氖轮流出现，看准时机抽牌，满三张放大招。', color: '#2fb4d8', color2: '#ffe2a8',
+  pow: 0.97, speed: 4.25, jump: 9, weight: 1.02, trans: { name: '同族', text: '抽到的元素和第一张都一样', kind: 'law', cd: 0 },
+  ai: {
+    pace: [0.88, 0.85, 0.85, 0.83], lean: { J: [1.59, 0.59, 1.47, 0.82], WJ: [0.64, 1.86, 0.62, 1.05], SU: [0.77, 0.64, 0.64, 0.82], U: [1.26, 1.43, 1.37, 0.84], FL: [1.66, 1.5, 1.49, 0.9], WU: [0.78, 0.48, 1.1, 0.79] },
+    near: [[34, 'J'], [16, 'WJ'], [14, 'SJ'], [16, 'SU'], [10, 'WU'], [8, 'K'], [8, 'RL']], mid: [[26, 'U'], [18, 'SU'], [22, 'FL'], [12, 'FK'], [10, 'WU'], [8, 'F10']], far: [[40, 'U'], [16, 'SU'], [18, 'F8 FL'], [12, 'F16'], [10, 'FK F18 U']],
+    route: { j1: [[1, 'J']], j2: [[1, 'J']], j3: [[5, 'WJ'], [4, 'J']], j4: [[3, 'SU'], [2, 'U'], [1, 'FL']], sj: [[2, 'J'], [1, 'WU']], wj: [[3, 'FK'], [2, 'SU'], [1, 'U']], u: [[4, 'FL'], [2, 'SU'], [2, '']], su: [[1, 'FL'], [1, 'U']], wu: [[1, 'SU'], [1, 'U']], au: [[1, 'FL']] },
+    sup: { j3: 'I', j4: 'I', sj: 'I', wj: 'I', wu: 'WI', u: 'I', su: 'I', aj: 'I' },
+  },
+  intro: '六十三张牌，今天先出三张。', win: '各归各位。还空着的，将来会有人补上。', fact: '门捷列夫给还没发现的元素留了空位，还预言了它们的性质。后来镓、钪、锗真的被找到了。',
+  tips: ['头顶的元素轮流变：钠会炸，铜从地上长刺，氖是一道光', 'U 和 S+U 都会收一张牌，满三张时 S+U 放大招', '三张一样威力最大，三张凑杂了就变成周期环护身'],
+  moves: {
+    j1: { name: '普攻一段', key: 'J', n: 23, cat: 0, hits: [h([6, 10], [0, 26, 84, 60], 28, 16, [2.3, 0], 4, 'S')], cancel: 8, chain: 'j2', mot: [[5, 8, 3.2]], se: [[5, 'swing']] },
+    j2: { name: '普攻二段', key: 'J', n: 23, cat: 0, hits: [h([6, 10], [0, 6, 84, 96], 28, 17, [2.3, 0], 4, 'S')], cancel: 8, chain: 'j3', mot: [[5, 8, 3.2]], se: [[5, 'swing']] },
+    j3: { name: '普攻三段', key: 'J', n: 30, cat: 0, hits: [h([8, 11], [-4, 20, 90, 54], 15, 18, [1.4, 0], 4, 'S'), h([14, 18], [0, 20, 86, 84], 17, 22, [2.4, 0], 5, 'S')], cancel: 15, chain: 'j4', mot: [[7, 16, 2.6]], se: [[6, 'swing'], [13, 'swing']] },
+    j4: { name: '普攻四段', key: 'J', n: 38, cat: 0, hits: [h([13, 17], [-2, 0, 98, 108], 47, 34, [6, 4.6], 9, 'H', { fly: true })], cancel: 17, mot: [[10, 14, 4.6]], big: [[13, 'burstE', 72, 26, 60]], se: [[10, 'swingH'], [13, 'prism']] },
+    u: { name: '元素弹', key: 'U', n: 37, cat: 2, draws: true, deal: ['uNa', 'uCu', 'uNe'], cancel: 21 },
+    uNa: { name: '钠：遇水即炸', key: 'U', n: 37, cat: 2, hidden: true, spawn: [[12, 'sodium', 34, 56]], cancel: 21, then: [['U', 'u2', 20]], clip: [['u', 0, 37, 0, 37]], se: [[9, 'swing'], [12, 'charge']] },
+    uCu: { name: '铜：地上生刺', key: 'U', n: 37, cat: 2, hidden: true, spawn: [[13, 'copper', 40, 0]], cancel: 21, then: [['U', 'u2', 20]], clip: [['wu', 0, 12, 0, 13], ['wu', 12, 34, 13, 37]], big: [[13, 'dirt', 40, 0, 60]], se: [[9, 'swing'], [13, 'quake']] },
+    uNe: { name: '氖：一道亮光', key: 'U', n: 37, cat: 2, hidden: true, spawn: [[12, 'neon', 44, 52]], cancel: 21, then: [['U', 'u2', 20]], clip: [['u', 0, 37, 0, 37]], big: [[12, 'flareE', 40, 52, 80]], se: [[8, 'charge'], [12, 'beam']] },
+    wu: { name: '试管喷泉', key: 'W+U', n: 44, cat: 2, spawn: [[13, 'fount', 50, 0]], inv: [5, 13], cancel: 24, big: [[13, 'wave', 50, 0, 70]], se: [[8, 'swing'], [13, 'wave'], [20, 'prism']] },
+    su: { name: '抽牌', key: 'S+U', n: 38, cat: 2, draws: true, cast: ['cNa', 'cCu', 'cNe', 'cMix'], hits: [h([12, 17], [0, 12, 88, 88], 26, 28, [3.4, 3.4], 6, 'S', { fly: true })], cancel: 19, big: [[12, 'cards', 34, 60, 110]], se: [[8, 'swing'], [12, 'thrust']] },
+    cNa: { name: '三张钠：连环爆', key: 'S+U 满三张钠', n: 60, cat: 2, inv: [1, 16], spawn: [[16, 'naX', 80, 0], [24, 'naX', 170, 0], [32, 'naX', 260, 0]], cancel: 38, clip: [['si', 34, 40, 0, 12], ['j4', 10, 38, 12, 60]], big: [[5, 'cards', 0, 90, 160], [15, 'burstE', 60, 30, 100]], se: [[4, 'charge'], [16, 'blast'], [24, 'blast'], [32, 'blast']] },
+    cCu: { name: '三张铜：铜树', key: 'S+U 满三张铜', n: 60, cat: 2, inv: [1, 16], spawn: [[16, 'cuT', 110, 0]], cancel: 36, clip: [['si', 34, 40, 0, 11], ['wu', 8, 14, 11, 18], ['wu', 14, 44, 18, 60]], big: [[5, 'cards', 0, 90, 160], [16, 'dirt', 100, 0, 140]], se: [[4, 'charge'], [16, 'quake'], [20, 'clang']] },
+    cNe: { name: '三张氖：霓虹', key: 'S+U 满三张氖', n: 64, cat: 2, inv: [1, 16], hits: [h([17, 40], [16, 0, 560, 100], 9, 24, [1.2, 0], 4, 'C', { every: 4 }), h([43, 46], [16, -8, 560, 116], 38, 40, [8, 6.6], 13, 'B', { fly: true })], cancel: 48, clip: [['si', 34, 40, 0, 11], ['u', 8, 14, 11, 18], ['u', 14, 24, 18, 46], ['u', 24, 37, 46, 64]], big: [[5, 'cards', 0, 90, 160], [17, 'neonB', 44, 50, 160], [43, 'boom', 320, 52, 130]], se: [[4, 'charge'], [17, 'beam'], [43, 'blast']] },
+    cMix: { name: '杂牌：周期环', key: 'S+U 满三张杂牌', n: 44, cat: 2, inv: [1, 14], hits: [h([12, 17], [-84, -4, 176, 120], 26, 34, [4.4, 5], 8, 'C', { fly: true })], spawn: [0, .5, 1, 1.5, 2, 2.5].map((a) => [13, 'ringM', a, 0] as [number, string, number, number]), cancel: 24, clip: [['si', 30, 41, 0, 13], ['trans', 22, 50, 13, 44]], big: [[5, 'cards', 0, 70, 160], [12, 'ringB', 0, 50, 130]], se: [[4, 'charge'], [12, 'well']] },
+    i: { name: '化合', key: 'I', n: 74, cat: 3, cost: 100, frz: [2, 14], inv: [1, 18], hits: [h([17, 43], [-90, -6, 210, 170], 12, 32, [.3, 2], 4, 'C', { every: 5, bind: true, gd: 5 }), h([50, 55], [-90, -10, 270, 170], 78, 58, [6.4, 7.6], 15, 'B', { fly: true, hard: true, gd: 18 })], big: [[8, 'implode', 20, 60, 130], [17, 'orbE', 14, 116, 110], [28, 'ringB', 14, 70, 130], [50, 'burstE', 60, 60, 190]], se: [[4, 'charge'], [17, 'wave'], [30, 'prism'], [50, 'blast']] },
+    wi: { name: '蒸馏', key: 'W+I', n: 60, cat: 3, cost: 100, frz: [2, 11], inv: [1, 20], hits: [h([13, 37], [-70, -6, 150, 200], 15, 38, [.4, 6.2], 4, 'C', { fly: true, every: 5, gd: 6 }), h([41, 46], [-80, 0, 170, 210], 56, 50, [3.8, 7.6], 12, 'B', { fly: true, gd: 14 })], big: [[13, 'twistE', 0, 90, 130], [22, 'ringS', 0, 60, 160], [41, 'burstE', 0, 110, 140]], se: [[12, 'wave'], [24, 'wave'], [41, 'blast']] },
+    si: { name: '周期归位', key: 'S+I', n: 120, cat: 3, cost: 300, frz: [2, 38], inv: [1, 52], hits: [h([39, 43], [-170, -10, 450, 240], 30, 50, [0, 2], 8, 'C', { bind: true, gd: 20 })], spawn: [[42, 'table', 0, 60]], se: [[20, 'thrust'], [26, 'thrust'], [39, 'prism'], [56, 'prism'], [72, 'prism'], [102, 'blast']] },
+    aj: { name: '空中一段', key: '空中 J', n: 25, cat: 0, air: true, hits: [h([6, 12], [-14, -14, 92, 98], 34, 26, [2.4, 2.6], 6, 'S', { fly: true })], cancel: 9, se: [[5, 'swing']] },
+    au: { name: '氖灯斜照', key: '空中 U', n: 34, cat: 2, air: true, spawn: [[12, 'neonD', 32, 28]], cancel: 18, grav: .3, big: [[12, 'flareE', 28, 26, 60]], se: [[7, 'charge'], [12, 'beam']] },
+    ai: { name: '沉淀', key: '空中 I', n: 60, cat: 3, air: true, cost: 100, frz: [2, 9], inv: [1, 14], hits: [h([11, 58], [-40, -46, 92, 124], 32, 40, [1.6, -4], 6, 'H', { fly: true, every: 7 })], mot: [[1, 13, 0, .4], [14, 58, 3.4, -11.4]], landLag: 26, crash: 'crash2', big: [[13, 'fallTrail', 0, 60]], se: [[10, 'charge'], [14, 'fall']] },
+  },
+};

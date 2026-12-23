@@ -1,10 +1,11 @@
 import type { Move } from '../../sim/types.ts';
 import { faraday, galileo, newton, zhangheng } from './gewu.ts';
+import { alhazen, franklin, lovelace, mendeleev } from './last.ts';
 import { anning, archimedes, davinci, mozi } from './wanxiang.ts';
 /** Combination moves: throws, follow-ups, air strings and the stronger set used while transformed. */
-export const COMBOS: Record<string, Record<string, Move>> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes };
+export const COMBOS: Record<string, Record<string, Move>> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes, franklin, alhazen, lovelace, mendeleev };
 /** Presses that carry an older move into a new one. */
-export const LINKS: Record<string, Record<string, NonNullable<Move['then']>>> = Object.fromEntries([['newton', 21, 12, 20], ['anning', 20, 14, 28], ['faraday', 17, 12, 0], ['mozi', 24, 12, 18], ['galileo', 18, 22, 18], ['zhangheng', 20, 12, 16], ['davinci', 18, 12, 20], ['archimedes', 22, 10, 26]].map(([id, u, wu, su]) => [id, { u: [['U', 'u2', u]], wu: [['U', 'wu2', wu]], ...(su ? { su: [['U', 'su2', su]] } : {}) }] as [string, Record<string, NonNullable<Move['then']>>]));
+export const LINKS: Record<string, Record<string, NonNullable<Move['then']>>> = Object.fromEntries([['newton', 21, 12, 20], ['anning', 20, 14, 28], ['faraday', 17, 12, 0], ['mozi', 24, 12, 18], ['galileo', 18, 22, 18], ['zhangheng', 20, 12, 16], ['davinci', 18, 12, 20], ['archimedes', 22, 10, 26], ['franklin', 18, 20, 17], ['alhazen', 17, 20, 17], ['lovelace', 15, 19, 0], ['mendeleev', 20, 20, 18]].map(([id, u, wu, su]) => [id, { u: [['U', 'u2', u]], wu: [['U', 'wu2', wu]], ...(su ? { su: [['U', 'su2', su]] } : {}) }] as [string, Record<string, NonNullable<Move['then']>>]));
 /** Larger pictures for the moves that were there before, so that nothing looks small beside the new ones. */
 const EXTRA: Record<string, Record<string, NonNullable<Move['big']>>> = {
   newton: { u: [[11, 'flareS', 40, 48, 70]], wu: [[5, 'cresU', 8, 56, 100]], su: [[15, 'ringB', 60, 50, 60]], au: [[10, 'ringS', 26, 20]] }, anning: { u: [[13, 'dirt', 40, 0, 110]], wu: [[8, 'ringS', 0, 50]], su: [[13, 'crackB', 40, 0]], au: [[10, 'ringS', 10, 20]] },

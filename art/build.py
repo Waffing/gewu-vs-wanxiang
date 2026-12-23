@@ -3,7 +3,7 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-import anims, clips, fx, fx2, fx3, stage, stage2, stage3, portrait, ui
+import anims, clips, fx, fx2, fx3, fx4, stage, stage2, stage3, portrait, ui
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets')
 
@@ -43,7 +43,7 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); meta = {}; clips.build()
     for c in anims.CHARS: meta[c] = dict(alt=portrait.alt(c))       # second colours for the portraits
     fr, an = [], {}
-    for n, lst in {**fx.build(), **fx2.build2(), **fx3.build3()}.items(): an[n] = [len(fr), len(lst)]; fr += lst
+    for n, lst in {**fx.build(), **fx2.build2(), **fx3.build3(), **fx4.build4()}.items(): an[n] = [len(fr), len(lst)]; fr += lst
     f, size = pack('fx', fr); meta['fx'] = dict(size=size, frames=f, anims=an)
     for name, make in (('stage1', stage.layers), ('stage2', stage2.hall), ('stage3', stage2.city), ('stage4', stage3.sky), ('stage5', stage3.studio)):
         fr, an = [], {}

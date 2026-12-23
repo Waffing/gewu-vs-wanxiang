@@ -15,13 +15,13 @@ for (const id of IDS) {
   const M = FIGHTERS[id].moves, A = clips[id];
   for (const [k, m] of Object.entries(M)) {
     if (m.clip) { ok(m.clip.every(([c, a, b]) => A[c] && Math.max(a, b) <= A[c].n + 1) && m.clip[0][3] === 0 && m.clip.every((q, i) => q[4] > q[3] && (!i || q[3] === m.clip[i - 1][4])) && m.clip.at(-1)[4] === m.n, `${id}.${k}: 动作片段不连续或不存在 ${JSON.stringify(m.clip)}`); } else ok(A[k] && A[k].n === m.n, `${id}.${k}: 动画 ${A[k]?.n} 帧，招式 ${m.n} 帧`);
-    for (const b of m.big ?? []) ok(BIG.has(b[1]), `${id}.${k}: 缺少大型特效 ${b[1]}`); for (const q of m.then ?? []) ok(M[q[1]], `${id}.${k}: 追加段 ${q[1]} 不存在`); if (m.ctr) ok(M[m.ctr[2]], `${id}.${k}: 反击招不存在`); if (m.crash) ok(PROJ[m.crash], `${id}.${k}: 缺少 ${m.crash}`); if (m.boom) ok(PROJ[m.boom[2]], `${id}.${k}: 缺少 ${m.boom[2]}`);
+    for (const b of m.big ?? []) ok(BIG.has(b[1]), `${id}.${k}: 缺少大型特效 ${b[1]}`); for (const q of m.then ?? []) ok(M[q[1]], `${id}.${k}: 追加段 ${q[1]} 不存在`); if (m.ctr) ok(M[m.ctr[2]], `${id}.${k}: 反击招不存在`); if (m.crash) ok(PROJ[m.crash], `${id}.${k}: 缺少 ${m.crash}`); if (m.boom) ok(PROJ[m.boom[2]], `${id}.${k}: 缺少 ${m.boom[2]}`); if (m.boom2) ok(PROJ[m.boom2[2]], `${id}.${k}: 缺少 ${m.boom2[2]}`); for (const q of [...(m.deal ?? []), ...(m.cast ?? []), ...(m.swap ? [m.swap[1]] : [])]) ok(M[q], `${id}.${k}: 变化招 ${q} 不存在`);
     for (const h of m.hits ?? []) ok(h.t[1] < m.n && (m.grab || h.t[0] >= 5), `${id}.${k}: 判定时间不合理`); for (const s of m.spawn ?? []) ok(PROJ[s[1]], `${id}.${k}: 缺少 ${s[1]}`);
     for (const f of m.fx ?? []) ok(atlas.fx.anims[f[1]], `${id}.${k}: 缺少特效 ${f[1]}`);
   }
   for (const s of ['idle', 'run', 'jump', 'fall', 'land', 'dash', 'guard', 'guardhit', 'hurt', 'hurt2', 'fly', 'drop', 'bounce', 'lie', 'getup', 'tech', 'stun', 'burst', 'trans', 'win', 'ko', 'intro']) ok(A[s], `${id}: 缺少动画 ${s}`);
   for (const foe of IDS) for (const [k, [bits]] of Object.entries(KEY)) { if (k === 'su' && (id === 'faraday' || id === 'mozi' || id === 'zhangheng')) continue; // a stake, a wall and a buried toad, tested below          // every ground move starts and connects
-    const w = arena(id, foe, k === 'u' || k === 'su' ? 110 : 56); w.f[0].qi = 300; const ev = run(w, 130, k === 'sj' && M.sj.ctr ? [[0, bits], [14, J]] : [[0, bits]]); // a stance strikes with a second J
+    const w = arena(id, foe, k === 'u' || k === 'su' && !['franklin', 'alhazen', 'lovelace', 'mendeleev'].includes(id) ? 110 : 56); w.f[0].qi = 300; const ev = run(w, 130, k === 'sj' && M.sj.ctr ? [[0, bits], [14, J]] : [[0, bits]]); // a stance strikes with a second J
     ok(ev.some((e) => e.k === 'hit' && e.i === 1), `${id}.${k} 打 ${foe}: 没有命中`);
   }
   for (const [k, bits] of [['aj', J], ['au', SK], ['ai', SP]]) { // from the way down of a jump, at some height the move has to connect
@@ -120,6 +120,32 @@ for (const h of Object.keys(AIDS)) { // assistants: O calls one, it hits, leaves
   const hit = (gap, tr) => { const w = arena('archimedes', 'newton', gap); if (tr) { w.f[0].tr = true; w.f[0].qi = 300; } const ev = run(w, 26, [[0, J]]); return [1000 - w.f[1].hp, ev.some((e) => e.k === 'tip')]; };
   const a = hit(50), b = hit(100), c = hit(50, true); ok(!a[1] && b[1] && b[0] > a[0] * 1.2, `杠杆尖端应当更重 ${a}/${b}`); ok(c[1] && c[0] >= b[0], `变身后近处也应当撬动 ${c}`);
   const w = arena('archimedes', 'newton', 230); run(w, 60, [[0, D | SK]]); ok(w.f[1].hp < 1000, '铁爪应当抓住远处的对手');
+}
+{ // Franklin: the kite waits in the sky, charges, steers with the hand, falls when he is thrown, and with the clear sky it stays up
+  const kite = (w) => w.pr.find((p) => p.k === 'kite' && !p.dead), pull = (wait) => { const w = arena('franklin', 'newton', 600); run(w, 40, [[0, D | SK]]); let k = kite(w); run(w, wait); k = kite(w); w.f[1].x = k.x; w.f[1].y = 0; w.f[1].hp = 1000; w.f[1].st = 'idle'; const ev = run(w, 50, [[0, D | SK]]); return [1000 - w.f[1].hp, ev, w]; };
+  const [a, ev] = pull(4), [b, , w2] = pull(170); ok(ev.some((e) => e.k === 'boom' && e.s === 'skyF') && a > 0 && b > a * 1.35, `风筝挂得越久，雷应当越重 ${a}/${b}`); ok(!kite(w2), '引雷后风筝应当落下');
+  const drift = (key) => { const w = arena('franklin', 'newton', 500); run(w, 40, [[0, D | SK]]); const x = kite(w).x; run(w, 60, key ? [[0, key, 60]] : []); return kite(w).x - x; }; { const l = drift(L), r = drift(R); ok(r > l + 60, `按住方向应当能带动风筝 ${l.toFixed(0)}/${r.toFixed(0)}`); }
+  let w = arena('franklin', 'newton', 200); run(w, 50, [[0, D | SK]]); w.f[1].x = w.f[0].x + 50; run(w, 60, [], [[0, D | J], [16, J]]); ok(!kite(w), '被打飞时风筝应当断线');
+  w = arena('franklin', 'newton', 300); w.f[0].tr = true; w.f[0].qi = 300; run(w, 60, [[0, D | SK]]); run(w, 40, [[0, D | SK]]); ok(kite(w), '变身后引雷，风筝应当还在天上');
+}
+{ // Alhazen: the image strikes along, can be traded places with, breaks when hit, comes by itself once transformed
+  const im = (w) => w.pr.find((p) => p.k === 'image' && !p.dead), set = (gap = 300) => { const w = arena('alhazen', 'newton', gap); run(w, 56, [[0, D | SK]]); return w; };
+  let w = set(); ok(im(w), '倒影应当留在场上'); w.f[1].x = im(w).x + 40; const ev = run(w, 40, [[0, J]]); ok(ev.some((e) => e.k === 'echo') && w.f[1].hp < 1000, '本人出招时倒影应当跟着打'); ok(Math.abs(w.f[0].x - im(w).x) > 60, '倒影和本人应当隔着距离');
+  w = set(); const a = w.f[0].x, b = im(w).x; run(w, 30, [[0, D | SK]]); ok(Math.abs(w.f[0].x - b) < 40 && im(w) && Math.abs(im(w).x - a) < 40, `再按 S+U 应当换位 ${a.toFixed(0)}→${w.f[0].x.toFixed(0)}`);
+  w = set(); w.f[1].x = im(w).x + 40; w.f[1].face = -1; run(w, 60, [], [[0, J], [10, J], [20, J]]); ok(!im(w), '倒影挨打应当散掉'); w = set(); run(w, 700); ok(!im(w), '倒影到时间应当消失');
+  w = arena('alhazen', 'newton', 300); w.f[0].tr = true; w.f[0].qi = 300; run(w, 90); ok(im(w), '变身后倒影应当自己出现');
+  let back = false; for (let at = 2; at < 50 && !back; at += 3) for (const foe of ['faraday', 'davinci', 'alhazen']) { const w = arena('alhazen', foe, 260); back ||= run(w, 90, [[at, U | SK]], [[0, SK]]).some((e) => e.k === 'refl'); } ok(back, '平面镜应当弹回飞行道具');
+}
+{ // Lovelace: moves punch holes, four at most, the engine plays them in order, and the loop keeps the card
+  const w = arena('lovelace', 'newton', 700); run(w, 60, [[0, SK]]); run(w, 60, [[0, U | J]]); run(w, 60, [[0, D | J]]); ok(w.f[0].deck.length === 3 && new Set(w.f[0].deck).size === 3, `三种招式应当打出三种孔 ${w.f[0].deck}`); run(w, 60, [[0, SK]]); run(w, 60, [[0, SK]]); ok(w.f[0].deck.length === 4, `孔卡最多四个孔 ${w.f[0].deck}`);
+  const want = [...w.f[0].deck], ev = run(w, 260, [[0, D | SK]]), got = ev.filter((e) => e.k === 'run').map((e) => e.v); ok(got.join() === want.join(), `机器应当照顺序执行 ${want} / ${got}`); ok(w.f[0].deck.length === 0, '用过的孔卡应当清空');
+  const q = arena('lovelace', 'newton', 700); q.f[0].tr = true; q.f[0].qi = 300; run(q, 60, [[0, SK]]); run(q, 60, [[0, D | SK]]); ok(q.f[0].deck.length >= 1, '变身后孔卡用过不应清空');
+}
+{ // Mendeleev: the element turns, three make a set, a set spends the hand, and the law keeps the hand of one kind
+  const w = arena('mendeleev', 'newton', 700), seen = new Set(); for (let i = 0; i < 6; i++) { const q = arena('mendeleev', 'newton', 700); run(q, i * 42 + 4); run(q, 30, [[0, SK]], [], (w) => { w.f[0].mv && seen.add(w.f[0].mv); }); } ok(['uNa', 'uCu', 'uNe'].every((k) => seen.has(k)), `三种元素应当轮流出现 ${[...seen]}`);
+  for (let i = 0; i < 4; i++) run(w, 52, [[0, SK]]); ok(w.f[0].deck.length === 3, `手里最多三张 ${w.f[0].deck}`);
+  for (const [deck, mv] of [[[0, 0, 0], 'cNa'], [[1, 1, 1], 'cCu'], [[2, 2, 2], 'cNe'], [[0, 1, 2], 'cMix'], [[0, 0, 1], 'cMix']]) { const q = arena('mendeleev', 'newton', mv === 'cMix' ? 70 : 110); q.f[0].deck = [...deck]; const used = new Set(); run(q, 120, [[0, D | SK]], [], (w) => { w.f[0].mv && used.add(w.f[0].mv); }); ok(used.has(mv), `${deck} 应当放出 ${mv} ${[...used]}`); ok(q.f[0].deck.length === 0, `${mv}: 用完应当清空手牌 ${q.f[0].deck}`); ok(q.f[1].hp < 1000, `${mv}: 没有命中`); }
+  const l = arena('mendeleev', 'newton', 700); l.f[0].tr = true; l.f[0].qi = 300; for (let i = 0; i < 3; i++) run(l, 110, [[0, SK]]); ok(l.f[0].deck.length === 3 && new Set(l.f[0].deck).size === 1, `变身后应当抽到同一种元素 ${l.f[0].deck}`);
 }
 { // teams: the next one steps in, the winner keeps what is left, handicaps apply
   const team = [['newton', 'anning', 'faraday'], ['mozi', 'faraday', 'newton']], w = create('newton', 'mozi', { rounds: 1, time: 60, team, heal: 120 }); while (w.ph !== 'fight') step(w, 0, 0);

@@ -36,6 +36,7 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
   // Some stretches of a match are spent saving up for the strongest technique or for a transformation.
   const saving = a.lv > 0 && !f.tr && ((w.round * 5 + i * 3 + (f.mid >> 5)) & 3) < 1;
   const ground = f.y <= 0 || f.plat, heavy = !!T.heavy, press = (k: string, far = 1) => act(a, k, fwd, back, far), mine = T.trap && w.pr.find((q) => q.o === i && !q.dead && q.k === T.trap![0]);
+  const kite = mine && PROJ[mine.k].kite, over = mine ? Math.abs(o.x + o.vx * (kite ? 12 : 0) - mine.x) : 999;
   if (a.wait > 0) a.wait--; if (a.guard > 0) { a.guard--; return B.D | (rnd(a) < .004 * a.lv && f.qi >= 50 && dx < 300 ? B.DASH : 0); }
   if (f.st === 'held') return f.t > 3 && f.t < 11 && rnd(a) < p.tech * .07 ? B.J : 0;
   // Being hit: escape or tech.
@@ -48,15 +49,15 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
   const m = moveOf(f);
   if (m) {
     // A guard stance nobody struck turns into its attack; a clean hit goes on to the follow-up written for it.
-    const L = m.then, plan = ((Math.imul(f.mid, 40503) >>> 4) + a.lv * 13) % 100; if (L) { if (m.ctr && !f.con) return f.t >= 13 && dx < 190 && rnd(a) < .2 * p.move && o.inv <= 0 && !(m.ctr && moveOf(o) && o.t < 14) ? B.J : 0; const n = L[plan % L.length]; if (plan < p.combo * 72 && (f.con === 1 || (!n[3] && f.con === 0 && m.spawn && dx < 260)) && f.t < n[2] + 10 && FIGHTERS[f.id].moves[n[1]]) { if (f.t < n[2] - 1) return 0; return n[0] === 'J' ? B.J : n[0] === 'U' ? B.SK : B.SP; } }
+    const L = m.then, plan = ((Math.imul(f.mid, 40503) >>> 4) + a.lv * 13) % 100; if (L) { if (m.ctr && !f.con) return f.t >= 13 && dx < 190 && rnd(a) < .2 * p.move && o.inv <= 0 && !(m.ctr && moveOf(o) && o.t < 14) ? B.J : 0; const n = L[plan % L.length]; if (plan < p.combo * 72 && !(kite && f.mv === 'su' && plan & 3) && (f.con === 1 || (!n[3] && f.con === 0 && m.spawn && dx < 260)) && f.t < n[2] + 10 && FIGHTERS[f.id].moves[n[1]]) { if (f.t < n[2] - 1) return 0; return n[0] === 'J' ? B.J : n[0] === 'U' ? B.SK : B.SP; } }
     if (!f.con || f.t < (m.cancel ?? 99) - 2 || rnd(a) > .7) return 0; const go = rnd(a) < p.combo - (a.lv === 3 && !heavy ? .1 : 0); if (!go) { a.q.push([0, 14]); return 0; }
     const hit = f.con === 1, room = (o.cSup ? 500 : 350) - o.cD, id = plain(f.mv), key = T.sup[id] ?? SUPER[id], sup = !!key && f.qi >= 100 && hit && room > 60 && rnd(a) < p.super * (f.qi < 300 && saving ? .08 : 1);
     if (!hit) { if (m.chain && rnd(a) < .55) return B.J; if (m.cat < 2 && rnd(a) < .3) return B.SK; a.q.push([B.D, 14]); return 0; }
-    if (sup && (ground || rnd(a) < .4)) return press(ground && f.qi >= 300 && rnd(a) < .7 ? 'SI' : key); const r = OWN.has(id) ? NEXT[id] : T.route[id] ?? NEXT[id]; if (!r) return 0; const k = pick(a, r); if (k.includes('L') && f.sta < 40 && !free) return 0; if ((id === 'au' || k === 'FK') && !ground && f.jumps <= 0) return 0; return press(k === 'SJ' && ground && FIGHTERS[f.id].moves.sj.ctr ? 'SJ J' : k);
+    if (kite && hit && over < T.trap![2] && room > 60 && !m.swap && rnd(a) < .35 + .1 * a.lv) return press(T.trap![1]); if (sup && (ground || rnd(a) < .4)) return press(ground && f.qi >= 300 && rnd(a) < .7 ? 'SI' : key); const r = OWN.has(id) ? NEXT[id] : T.route[id] ?? NEXT[id]; if (!r) return 0; const k = pick(a, r); if (k.includes('L') && f.sta < 40 && !free) return 0; if ((id === 'au' || k === 'FK') && !ground && f.jumps <= 0) return 0; return press(k === 'SJ' && ground && FIGHTERS[f.id].moves.sj.ctr ? 'SJ J' : k);
   }
   if (!['idle', 'run', 'air', 'land', 'guard', 'dash'].includes(f.st)) return 0;
   if (f.aq >= AID_MAX && !f.aid && f.st !== 'guard' && o.st !== 'lie' && o.st !== 'getup' && rnd(a) < .05 * p.move && Math.abs(dy) < 60 && (f.help === 'volta' ? dx < 165 && dx > 30 : f.help === 'darwin' ? dx > 110 && dx < 520 : dx < 240)) return B.AS | (f.help === 'copernicus' ? 0 : fwd);
-  if (mine && ground && a.lv > 0 && Math.abs(o.x - mine.x) < T.trap![2] && o.inv <= 0 && o.y < 90 && o.st !== 'lie' && o.st !== 'guard' && rnd(a) < .16 * p.move) return press(T.trap![1]);
+  if (mine && (kite ? (ground || a.lv > 1) && rnd(a) < .3 + Math.min(1, mine.t / kite[2]) : ground && a.lv > 0) && over < T.trap![2] && o.inv <= 0 && o.y < 90 && o.st !== 'lie' && o.st !== 'guard' && rnd(a) < .16 * p.move) return press(T.trap![1]);
   // Buried toads near the opponent: shake the ground.
   if (T.boom && ground && a.lv > 0 && f.qi >= 100 && o.y < 60 && o.inv <= 0 && o.st !== 'guard' && rnd(a) < .035 * p.super && w.pr.some((q) => q.o === i && !q.dead && q.k === T.boom && q.t > 16 && Math.abs(q.x - o.x) < 95)) return press('I');
   // A dash turns into a blow once it is close enough.
@@ -85,13 +86,15 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
   const open = (om && o.t > (om.hits?.at(-1)?.t[1] ?? om.cancel ?? 20) + 2 && !(om.ctr && o.t <= om.ctr[1])) || o.st === 'stun' || (o.st === 'land' && o.hs > 4);
   if (open && a.wait < 14 && rnd(a) < p.anti) { a.wait = p.wait; if (dx < 66) return o.st === 'stun' && f.qi >= 300 && rnd(a) < .3 ? B.D | B.SP : B.J; if (dx < 270) return B.DASH | fwd; }
   if (dy > 40 && dx < 70 && o.st !== 'fly' && a.wait < 10 && rnd(a) < p.anti * .3) { a.wait = p.wait; return rnd(a) < .6 ? B.U | B.J : B.U | B.SK; }
+  // The kite goes where its owner leans: walk it over the opponent, and stand still once it is there.
+  if (a.wait > 0 && kite && (f.mid + i) % 4 <= a.lv) { const q = o.x - mine!.x; return Math.abs(q) < 24 ? 0 : q > 0 ? B.R : B.L; }
   if (a.wait > 0) { if (a.hold <= 0) { a.hold = 8 + Math.floor(rnd(a) * 16); const r = rnd(a); a.mood = dx > 200 ? fwd : r < .6 ? fwd : r < .74 ? back : 0; } a.hold--; return dx < 44 && a.mood === fwd ? 0 : rnd(a) < p.move ? a.mood : 0; }
   a.wait = Math.floor((p.wait + rnd(a) * p.wait) * T.pace[a.lv]);
   if (om?.ctr && o.t <= om.ctr[1] && dx < 120) return back;                      // do not strike a cage
   if (dx > 230 && dx < 600 && f.qi >= 150 && a.lv > 1 && rnd(a) < .05) return (rnd(a) < .6 ? B.D : B.U) | B.DASH;
   if (dx < 74 && o.st === 'guard') return press(pick(a, [[2, 'SJ'], [2, 'U'], [2, 'J'], [2, 'FK'], ...(dx < 52 ? [[4, 'FJ'], [3, 'FU']] as Pick[] : [])]));
   if (dx < 52 && Math.abs(dy) < 4 && !air0(o.y, o.plat) && o.inv <= 0 && rnd(a) < .12 + .05 * a.lv) return press(rnd(a) < .6 ? 'FJ' : 'FU');
-  let k = pick(a, dx < 78 ? T.near : dx < 250 ? T.mid : T.far, T.lean); if (k === 'SJ' && FIGHTERS[f.id].moves.sj.ctr) k = 'SJ J';
+  let k = pick(a, dx < 78 ? T.near : dx < 250 ? T.mid : T.far, T.lean); if (k === 'SU' && T.save && f.deck.length < T.save && rnd(a) < .85) k = dx < 90 ? 'WU' : 'U'; if (k === 'SJ' && FIGHTERS[f.id].moves.sj.ctr) k = 'SJ J';
   if (mine && k === T.trap![1]) return fwd; if (T.wall === k && w.pr.some((q) => q.o === i && PROJ[q.k].wall)) return fwd;
   if (/^[WS]?I$/.test(k) && f.qi < (k === 'SI' ? 300 : 200)) return fwd; if (k.includes('L') && f.sta < 42 && !free) { a.q.push([fwd, 10]); return fwd; } return press(k, dx > 480 ? 2 : 1);
 }
