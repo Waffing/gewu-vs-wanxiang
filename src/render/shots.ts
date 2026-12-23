@@ -1,14 +1,15 @@
 /** How the projectiles of the second group of fighters look. Each entry draws one of them; those marked back stand behind the fighters. */
 import { PROJ } from '../data/fighters.ts';
 import type { Proj, World } from '../sim/types.ts';
+import type { Bigs } from './big.ts';
 import type { Gl } from './gl.ts';
 
-export interface Pen { gl: Gl; clock: number; look: { fx: number }; pic2(n: string, i: number, x: number, y: number, o: object): void; crop(n: string, i: number, x: number, y: number, h: number, o: object): void; add(a: string, x: number, y: number, d?: number, f?: number, o?: object): void }
-interface Look { back?: boolean; draw(s: Pen, p: Proj, w: World, life: number): void; pop?: [string, number] }
+export interface Pen { gl: Gl; clock: number; big: Bigs; shake: number; last: number; grain: number; count(n: string): number; line(x0: number, y0: number, x1: number, y1: number): void; bits(a: string, n: number, x: number, y: number, v: number, o?: object): void; look: { fx: number }; pic2(n: string, i: number, x: number, y: number, o: object): void; crop(n: string, i: number, x: number, y: number, h: number, o: object): void; add(a: string, x: number, y: number, d?: number, f?: number, o?: object): void }
+export interface Look { back?: boolean; draw(s: Pen, p: Proj, w: World, life: number): void; pop?: [string, number] }
 const fl = Math.floor, cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), ease = (u: number) => { u = cl(u, 0, 1); return u * u * (3 - 2 * u); }, pop = (u: number) => { u = cl(u, 0, 1) - 1; return 1 + 2.7 * u * u * u + 1.7 * u * u; };
 /** In over a frames, out over b. */
 const fade = (p: Proj, life: number, a = 5, b = 6) => cl(Math.min(p.t / a, (life - p.t) / b), 0, 1), aim = (p: Proj) => Math.atan2(p.vy, Math.abs(p.vx)) * p.face, ROPE = [.42, .3, .24], ROPE2 = [.86, .7, .46];
-const line = (s: Pen, x0: number, y0: number, x1: number, y1: number, w: number, c: number[], a = 1) => { const dx = x1 - x0, dy = y1 - y0, l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2; s.gl.poly([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]], c, a); };
+export const line = (s: Pen, x0: number, y0: number, x1: number, y1: number, w: number, c: number[], a = 1) => { const dx = x1 - x0, dy = y1 - y0, l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2; s.gl.poly([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]], c, a); };
 const bead = (sc: number): Look => ({ draw(s, p) { s.pic2('bead', 0, p.x, p.y, { sx: sc, sy: sc, r: -p.t * .22 * p.face }); if (s.clock % 4 === 0) s.add('spark', p.x, p.y, 2, 1, { s: .6 }); }, pop: ['spark', 2] });
 const bolt = (n: string, per: number, frames: number, sc = 1): Look => ({ draw(s, p, _w, life) { const e = Math.min(1, .5 + p.t / 8); s.pic2(n, fl(p.t / per) % frames, p.x, p.y, { sx: p.face * sc * e, sy: sc * e, r: aim(p), a: fade(p, life, 1, 5) }); }, pop: ['spark', 3] });
 const quake: Look = { draw(s, p, _w, life) { const f = p.vx < 0 ? -1 : 1, e = Math.min(1, .4 + p.t / 8); s.pic2('quakeW', fl(p.t / 3) % 4, p.x, p.y, { sx: f * e * 1.1, sy: e * 1.1, a: fade(p, life, 1, 8) }); if (s.clock % 5 === 0) s.add('dust', p.x - f * 12, p.y, 2.2, f, { s: .7 }); } };

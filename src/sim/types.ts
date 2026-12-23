@@ -16,6 +16,14 @@ export interface Move {
   /** While the first kind of shot is out, this move becomes the second one. */ swap?: [string, string];
   /** At a tick, turns one's own shot of a kind into another. */ boom?: [number, string, string];
   /** Struck between these ticks, the fighter takes nothing and answers with the named move. */ ctr?: [number, number, string]; hidden?: boolean;
+  /** Pressing a button again during the move goes on to another one: button, move, first tick, only after a clean hit. */ then?: ['J' | 'U' | 'I', string, number, boolean?][];
+  /** Shots that come near between these ticks fly back at whoever sent them. */ refl?: [number, number];
+  /** A throw: where the victim is carried (tick, forward, up) until the last entry lets go. */ grab?: [number, number, number][];
+  /** Lands beside the foe: tick, distance in front of it (negative is behind), height above it, how far it reaches. */ warp?: [number, number, number, number];
+  /** Shot set off where a dive lands. */ crash?: string;
+  /** Large effects: tick, name, forward, up, size in percent. */ big?: [number, string, number, number, number?][];
+  /** Poses borrowed from other clips: clip, from, to, played between these ticks. Without it the clip named like the move is used. */ clip?: [string, number, number, number, number][];
+  /** Whole turns of the body: from, to, degrees. */ rot?: [number, number, number][];
 }
 export interface ProjSpec {
   life: number; box: [number, number, number, number]; hit?: Omit<Hit, 't' | 'box'>; from?: number; to?: number; max: number; vx?: number; vy?: number; g?: number; roll?: boolean; home?: number; pull?: [number, number]; one?: boolean; sup?: boolean; ring?: number; aid?: boolean; solid?: boolean; last?: Partial<Hit>;
@@ -24,6 +32,7 @@ export interface ProjSpec {
   /** Stays where it is put, untouched by other shots. */ still?: boolean;
   /** Appears on the foe, no further away than this. */ onFoe?: number;
   /** Bursts into another shot when it lands or strikes. */ burst?: string;
+  /** With onFoe: the forward offset is kept, so several fall side by side. */ spread?: boolean;
   /** Until this tick, a foe that was hit is drawn to its middle. */ drag?: number;
   /** Bursts into another shot once a foe comes this close. */ mine?: [number, string];
   /** How many can be out at once; the oldest gives way. */ many?: number;
@@ -33,7 +42,7 @@ export interface ProjSpec {
 }
 export interface FighterDef {
   id: string; name: string; title: string; years: string; camp: 'gewu' | 'wanxiang'; field: string; note: string; color: string; color2: string;
-  speed: number; jump: number; weight: number; moves: Record<string, Move>; /** marks: most at once, how long they last, extra damage for each. */ marks?: [number, number, number];
+  /** Scales every blow of this fighter. */ pow: number; speed: number; jump: number; weight: number; moves: Record<string, Move>; /** marks: most at once, how long they last, extra damage for each. */ marks?: [number, number, number];
   /** Jumps before landing, falling speed while jump is held, moves per flight. */ jumps?: number; glide?: number; airMax?: number;
   /** shot: hits call a shot. armor: takes a blow without stopping. free: dashes cost nothing. mark: every normal marks and marks stay. tick: a shot falls on the foe every cd ticks. wing: more jumps, stronger air moves. lever: every blow counts as struck from far away. */
   trans: { name: string; text: string; kind: 'shot' | 'armor' | 'free' | 'mark' | 'tick' | 'wing' | 'lever'; shot?: string; cd: number; dx?: number; dy?: number };
@@ -51,14 +60,14 @@ export interface AiPlan {
 export interface AidDef { id: string; name: string; title: string; years: string; field: string; color: string; act: string; text: string; fact: string; n: number; dx: number; spawn: [number, string, number, number][]; fx?: [number, string, number, number, number?][]; se?: [number, string][] }
 export interface Aid { t: number; x: number; y: number; face: 1 | -1 }
 export interface Plat { x0: number; x1: number; y: number }
-export type State = 'intro' | 'idle' | 'run' | 'air' | 'land' | 'dash' | 'guard' | 'guardhit' | 'move' | 'hurt' | 'fly' | 'bounce' | 'lie' | 'getup' | 'tech' | 'stun' | 'burst' | 'phase' | 'trans' | 'win' | 'ko';
+export type State = 'intro' | 'idle' | 'run' | 'air' | 'land' | 'dash' | 'guard' | 'guardhit' | 'move' | 'hurt' | 'fly' | 'bounce' | 'lie' | 'getup' | 'tech' | 'stun' | 'held' | 'burst' | 'phase' | 'trans' | 'win' | 'ko';
 export interface Fighter {
   i: 0 | 1; id: string; max: number; atk: number; x: number; y: number; vx: number; vy: number; face: 1 | -1; st: State; t: number; mv: string; an: string; at: number;
   hp: number; red: number; qi: number; sta: number; stCd: number; tired: boolean; jumps: number; adash: number; airUse: number;
   hs: number; stun: number; inv: number; plat: boolean; dropT: number; hits: number[]; con: number; next: string;
   cN: number; cD: number; cSup: boolean; cT: number; cUse: string[]; cLast: string; safe: boolean; hard: boolean; float: number; bnc: number; gface: number;
   tr: boolean; trCd: number; taken: number; buf: number[]; bdir: number[]; held: number; px: number; py: number; mid: number; techT: number; ghost: number; wins: number;
-  help: string; aq: number; aid: Aid | null; up: boolean; /** Marks a foe has left on this fighter, and how long they still last. */ mk: number; mkT: number;
+  help: string; aq: number; /** Techniques used since the foe was last free. */ did: string[]; aid: Aid | null; up: boolean; /** Marks a foe has left on this fighter, and how long they still last. */ mk: number; mkT: number;
 }
 export interface Proj { id: number; k: string; o: 0 | 1; x: number; y: number; vx: number; vy: number; face: 1 | -1; t: number; n: number; last: number; a: number; tx: number; ty: number; dead: number; dmg: number }
 export interface Ev { k: string; x?: number; y?: number; i?: number; s?: string; v?: number; f?: number; d?: number; r?: number }
@@ -69,4 +78,4 @@ export interface Side { hp?: number; atk?: number; ever?: boolean; dark?: boolea
 export interface Rules { rounds: number; time: number; train?: boolean; inf?: boolean; map?: string; team?: [string[], string[]]; side?: [Side, Side]; heal?: number }
 /** Members fight one after another; at is the one on stage. */
 export interface Team { ids: string[]; at: number }
-export interface World { t: number; ph: Phase; pt: number; time: number; round: number; f: [Fighter, Fighter]; pr: Proj[]; nid: number; frz: number; slow: boolean; by: number; ev: Ev[]; rules: Rules; winner: number; last: number; map: string; team: [Team, Team] | null }
+export interface World { t: number; ph: Phase; pt: number; time: number; round: number; f: [Fighter, Fighter]; pr: Proj[]; nid: number; frz: number; slow: number; by: number; ev: Ev[]; rules: Rules; winner: number; last: number; map: string; team: [Team, Team] | null }

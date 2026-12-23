@@ -1,0 +1,14 @@
+import type { Hit } from '../sim/types.ts';
+/** How the whole game moves. Everything here acts on every fighter alike, so the pace can be set in one place; the move tables keep their own proportions.
+ *  Body heights (about 88 units) are the measure: a jump clears two and a half of them, a run covers four and a half a second, a dash three in a quarter of a second. */
+export const FEEL = {
+  g: .46, run: 1.6, jump: 1.62, air: .56, fall: 19,
+  /** Dash: speed, ticks at that speed, speed while braking, ticks in all. */ dash: [19.5, 12, 8, 16] as const,
+  /** Blows: how far they push and how high they throw. */ push: 1.35, lift: 1.42,
+  /** Steps, leaps and dives that belong to a move. */ step: 1.3, rise: 1.5, dive: 1.25,
+  shot: 1.3, home: 1.2,
+};
+/** Both sides stand still for this long when a blow lands: a tap is felt, a heavy blow is seen. Rapid series keep their own beat. */
+export const hold = (h: Hit): number => (h.every !== undefined && h.every <= 8 ? h.hs + 1 : h.lv === 'B' ? Math.round(h.hs * 1.55) : h.lv === 'H' ? Math.round(h.hs * 1.8) : Math.round(h.hs * 1.55));
+/** Time stops when a special begins. The fighter winds up slowly inside that stillness: [ticks of stillness, one tick of movement in so many]. */
+export const still = (n: number): [number, number] => { const k = n < 20 ? Math.max(3, Math.round(38 / n)) : 2; return [n * k, k]; };
