@@ -12,6 +12,10 @@ export const FEEL = {
 export const hold = (h: Hit): number => (h.every !== undefined && h.every <= 8 ? h.hs + 1 : h.lv === 'B' ? Math.round(h.hs * 1.55) : h.lv === 'H' ? Math.round(h.hs * 1.8) : Math.round(h.hs * 1.55));
 /** Time stops when a special begins. The fighter winds up slowly inside that stillness: [ticks of stillness, one tick of movement in so many]. */
 export const still = (n: number): [number, number] => { const k = n < 20 ? Math.max(3, Math.round(38 / n)) : 2; return [n * k, k]; };
+/** Three weights of blow. A string of plain blows wears thin as it grows. A special is weighed once, when its first blow lands, and keeps that weight to the end, so its last blow is its greatest;
+ *  the great one, for three bottles, hardly loses anything. cap: the most one combination can take off a full bar of 1000 with a blow of that weight in it. A second special in the same combination counts for less. */
+export const TIER = [{ drop: .055, floor: .3, cap: 350 }, { drop: .035, floor: .62, cap: 500 }, { drop: .02, floor: .82, cap: 650 }] as const;
+export const TWICE = .6;
 /** Ticks after a shot has left the hand before its owner may run in behind it. */
 export const CHASE = 6;
 /** How much farther a finishing blow that strikes forward throws. */

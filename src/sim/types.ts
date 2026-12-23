@@ -72,12 +72,12 @@ export interface Fighter {
   i: 0 | 1; id: string; max: number; atk: number; x: number; y: number; vx: number; vy: number; face: 1 | -1; st: State; t: number; mv: string; an: string; at: number;
   hp: number; red: number; qi: number; sta: number; stCd: number; tired: boolean; jumps: number; adash: number; airUse: number;
   hs: number; stun: number; inv: number; plat: boolean; dropT: number; hits: number[]; con: number; next: string;
-  cN: number; cD: number; cSup: boolean; cT: number; cUse: string[]; cLast: string; safe: boolean; hard: boolean; float: number; bnc: number; gface: number;
+  cN: number; cD: number; /** the heaviest weight in the combination so far (0 plain, 1 special, 2 great special) and what the running special counts for */ cSup: 0 | 1 | 2; cS: number; cT: number; cUse: string[]; cLast: string; safe: boolean; hard: boolean; float: number; bnc: number; gface: number;
   tr: boolean; trCd: number; taken: number; buf: number[]; bdir: number[]; held: number; px: number; py: number; mid: number; techT: number; ghost: number; wins: number; side: Side; /** Healing that has not yet made a whole point. */ sip: number;
   help: string; aq: number; /** Techniques used since the foe was last free. */ did: string[]; aid: Aid | null; up: boolean; /** Marks a foe has left on this fighter, and how long they still last. */ mk: number; mkT: number; /** Punched instructions or drawn elements, oldest first. */ deck: number[];
 }
 export interface Proj { id: number; k: string; o: 0 | 1; x: number; y: number; vx: number; vy: number; face: 1 | -1; t: number; n: number; last: number; a: number; tx: number; ty: number; dead: number; dmg: number }
-export interface Ev { k: string; x?: number; y?: number; i?: number; s?: string; v?: number; f?: number; d?: number; r?: number }
+export interface Ev { k: string; x?: number; y?: number; i?: number; s?: string; v?: number; f?: number; d?: number; r?: number; /** weight of a blow: 0 plain, 1 special, 2 great special */ u?: number }
 export type Phase = 'intro' | 'fight' | 'ko' | 'over';
 export interface MapDef { id: string; name: string; plats: Plat[] }
 /** Handicaps and help for one side. hp and atk scale it; ever keeps it transformed; dark draws it as a shadow. */
