@@ -75,16 +75,20 @@ export interface Fighter {
   hp: number; red: number; qi: number; sta: number; stCd: number; tired: boolean; jumps: number; adash: number; airUse: number;
   hs: number; stun: number; inv: number; plat: boolean; dropT: number; hits: number[]; con: number; next: string;
   cN: number; cD: number; cSup: boolean; cT: number; cUse: string[]; cLast: string; safe: boolean; hard: boolean; float: number; bnc: number; gface: number;
-  tr: boolean; trCd: number; taken: number; buf: number[]; bdir: number[]; held: number; px: number; py: number; mid: number; techT: number; ghost: number; wins: number;
+  tr: boolean; trCd: number; taken: number; buf: number[]; bdir: number[]; held: number; px: number; py: number; mid: number; techT: number; ghost: number; wins: number; side: Side; /** Healing that has not yet made a whole point. */ sip: number;
   help: string; aq: number; /** Techniques used since the foe was last free. */ did: string[]; aid: Aid | null; up: boolean; /** Marks a foe has left on this fighter, and how long they still last. */ mk: number; mkT: number; /** Punched instructions or drawn elements, oldest first. */ deck: number[];
 }
 export interface Proj { id: number; k: string; o: 0 | 1; x: number; y: number; vx: number; vy: number; face: 1 | -1; t: number; n: number; last: number; a: number; tx: number; ty: number; dead: number; dmg: number }
 export interface Ev { k: string; x?: number; y?: number; i?: number; s?: string; v?: number; f?: number; d?: number; r?: number }
 export type Phase = 'intro' | 'fight' | 'ko' | 'over';
 export interface MapDef { id: string; name: string; plats: Plat[] }
-/** hp and atk scale one side; ever keeps it transformed; dark draws it as a shadow. */
-export interface Side { hp?: number; atk?: number; ever?: boolean; dark?: boolean }
-export interface Rules { rounds: number; time: number; train?: boolean; inf?: boolean; map?: string; team?: [string[], string[]]; side?: [Side, Side]; heal?: number }
+/** Handicaps and help for one side. hp and atk scale it; ever keeps it transformed; dark draws it as a shadow. */
+export interface Side {
+  hp?: number; atk?: number; ever?: boolean; dark?: boolean; /** Health, energy and assistant it walks in with. */ now?: number; qi?: number; aq?: number;
+  /** Factors: damage taken, energy gained, assistant charge, stamina spent, energy a transformation burns. */ def?: number; gain?: number; aid?: number; sta?: number; long?: number;
+  /** Shares: of the damage dealt that heals, of extra damage below three tenths of health. */ leech?: number; rage?: number;
+}
+export interface Rules { rounds: number; time: number; train?: boolean; inf?: boolean; map?: string; team?: [string[], string[]]; side?: [Side, Side]; heal?: number; /** Which foe of an endless run this is; time 0 means no clock. */ nth?: number }
 /** Members fight one after another; at is the one on stage. */
 export interface Team { ids: string[]; at: number }
 export interface World { t: number; ph: Phase; pt: number; time: number; round: number; f: [Fighter, Fighter]; pr: Proj[]; nid: number; frz: number; slow: number; by: number; ev: Ev[]; rules: Rules; winner: number; last: number; map: string; team: [Team, Team] | null }

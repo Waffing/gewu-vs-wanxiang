@@ -6,7 +6,7 @@ export const HOME: Record<string, string> = { newton: 'orchard', anning: 'orchar
 const RIVAL: Record<string, string> = { newton: 'faraday', faraday: 'newton', anning: 'mozi', mozi: 'anning', galileo: 'zhangheng', zhangheng: 'galileo', davinci: 'archimedes', archimedes: 'davinci', franklin: 'mendeleev', mendeleev: 'franklin', alhazen: 'lovelace', lovelace: 'alhazen' };
 const ME: Side = {};
 /** Health of a boss that never drops its transformation: some transformations are worth more than others. First alone, then against a team, then how hard it hits. */
-const EVER: Record<string, [number, number, number?]> = { newton: [1.07, 2.38], anning: [.89, 2.01, .7], faraday: [.94, 2.36], mozi: [.94, 2.35], galileo: [.91, 2.44, .86], zhangheng: [.84, 2.35, .76], davinci: [1.08, 2.65], archimedes: [.75, 1.93], franklin: [.9, 2.4], alhazen: [.73, 1.84], lovelace: [.88, 2.44], mendeleev: [.95, 2.31] };
+export const EVER: Record<string, [number, number, number?]> = { newton: [1.07, 2.38], anning: [.89, 2.01, .7], faraday: [.94, 2.36], mozi: [.94, 2.35], galileo: [.91, 2.44, .86], zhangheng: [.84, 2.35, .76], davinci: [1.08, 2.65], archimedes: [.75, 1.93], franklin: [.9, 2.4], alhazen: [.73, 1.84], lovelace: [.88, 2.44], mendeleev: [.95, 2.31] };
 
 /** Stages for one fighter or for a team of three. Only the foes, the ground and the handicaps differ; the fight itself is always the same. */
 export function ladder(ids: string[]): Leg[] {

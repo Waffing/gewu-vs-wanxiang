@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { FIGHTERS, PROJ, IDS, PLATS, AIDS, HALF, MAPS, HELP } from '../src/data/fighters.ts';
 import { ladder, talk, ENDING, LEGS } from '../src/data/story.ts';
+import { BREATH, ITEM, ITEMS, REST, begin, foe as rival, kit, most, offer, pack, rules, valid, won } from '../src/data/survival.ts';
 import { leg, TEAMS } from './ladder.mjs';
+import { trip } from './survive.mjs';
 import { hash, CAP, CAP_SUP } from '../src/sim/world.ts';
 import { B, arena, run, create, step } from './lab.mjs';
 import { game } from './balance.mjs';
@@ -173,6 +175,28 @@ for (const id of IDS) {
   const T = FIGHTERS[id].ai, own = new Set([...T.near, ...T.mid, ...T.far].map((p) => p[1])), four = (v, lo, hi) => v.length === 4 && v.every((x) => x >= lo && x <= hi);
   ok(four(T.pace, .4, 2), `${id} 出手节奏越界`); for (const k in T.lean) ok(own.has(k) && four(T.lean[k], .2, 3.5), `${id} 倾向 ${k}`);
   for (const o in T.vs) { ok(IDS.includes(o) && o !== id, `${id} 针对的对手 ${o} 不存在`); for (const k in T.vs[o]) ok(own.has(k) && four(T.vs[o][k], .2, 6) && four(T.vs[o][k].map((x, l) => x * (T.lean?.[k]?.[l] ?? 1)), .2, 3.5), `${id} 对 ${o} 的 ${k}`); }
+}
+// The endless run: who comes, what is offered, what the packed things do, and that every run ends.
+for (const id of IDS) for (const seed of [1, 77, 123456789, 2147483646]) {
+  const s = begin(id, HELP[seed % 3], seed), F = Array.from({ length: 60 }, (_, i) => rival(s, i + 1)), G = Array.from({ length: 60 }, (_, i) => rival(begin(id, HELP[seed % 3], seed), i + 1));
+  ok(JSON.stringify(F) === JSON.stringify(G), `生存 ${id}/${seed}: 同一个种子对手不同`); ok(F.every((f) => FIGHTERS[f.id] && MAPS[f.map] && AIDS[f.help] && f.lv >= 0 && f.lv <= 3), `生存 ${id}/${seed}: 对手数据不全`);
+  ok(F.every((f, i) => f.boss === ((i + 1) % 5 === 0) && !!f.side.dark === (i === 4) && !!f.side.ever === (f.boss && i !== 4) && (f.id === id) === (i === 4)), `生存 ${id}/${seed}: 强敌的位置不对`); ok(F.every((f, i) => !i || f.id !== F[i - 1].id), `生存 ${id}/${seed}: 连着两位是同一个人`);
+  const P = F.filter((f) => !f.boss); ok(P.every((f, i) => !i || (f.side.hp > P[i - 1].side.hp && f.side.atk > P[i - 1].side.atk && f.lv >= P[i - 1].lv)), `生存 ${id}/${seed}: 对手没有越来越强`); ok(new Set(P.slice(0, 11).map((f) => f.id)).size === 11, `生存 ${id}/${seed}: 前十一位应当各不相同`);
+  let calm = true, full = true, tea = true; for (let n = 0; n < 60; n++) { s.n = n; s.hp = n % 3 ? most(s) : 300; const l = offer(s); calm &&= l.join() === offer(s).join(); full &&= l.length === Math.min(3, l.length) && l.length > 0 && new Set(l).size === l.length && l.every((k) => ITEM[k] && (!ITEM[k].max || (s.bag[k] ?? 0) < ITEM[k].max)); tea &&= n % 3 ? !l.includes('tea') : l.includes('tea'); if (l.length < 3 && s.hp < 400) full = false; if (n < 25) { pack(s, l.find((k) => k !== 'tea')); full &&= valid(JSON.parse(JSON.stringify(s))); } }
+  ok(calm, `生存 ${id}/${seed}: 选项会变`); ok(full, `生存 ${id}/${seed}: 选项不全、重复或超过上限`); ok(tea, `生存 ${id}/${seed}: 血少时应当有热茶，满血时不应当有`);
+}
+{
+  const S = (bag, o = {}) => ({ ...begin('newton', 'volta', 5), bag, ...o }), W = (s, foe = 'anning') => { const w = create('newton', foe, { rounds: 1, time: 0, nth: 1, side: [kit(s), {}] }, ['volta', 'darwin']); while (w.ph !== 'fight') { w.ev = []; step(w, 0, 0); } w.f[0].x = -28; w.f[1].x = 28; return w; };
+  { const w = create('newton', 'anning', { rounds: 1, time: 0, nth: 1, side: [kit(S({ book: 2, flask: 1 }, { hp: 640, qi: 130, aq: 88 })), {}] }), f = w.f[0]; ok(f.hp === 640 && f.max === 1220 && f.qi === 230 && Math.round(f.aq) === 88, `生存: 带进场的状态不对 ${f.hp}/${f.max} ${f.qi} ${f.aq}`); }
+  { const s = S({}, { hp: 500 }); pack(s, 'tea'); ok(s.hp === 500 + REST && !s.bag.tea && s.got === 1, '生存: 热茶'); pack(s, 'tea'); ok(s.hp === 1000, '生存: 回血不能超过上限'); pack(s, 'book'); ok(s.hp === 1110 && most(s) === 1110, '生存: 笔记本'); won(s, { hp: 200, qi: 77.4, aq: 12.6 }); ok(s.n === 1 && s.hp === 200 + BREATH && s.qi === 77 && s.aq === 13, '生存: 赢一场之后'); won(s, { hp: 1100, qi: 300, aq: 0 }); ok(s.hp === 1110, '生存: 喘口气不能超过上限'); }
+  const blow = (s, side = 0, prep) => { const w = W(s); prep?.(w); const h0 = w.f.map((f) => f.hp), q0 = w.f[0].qi; for (let t = 0; t < 40; t++) { w.ev = []; step(w, side === 0 && t < 3 ? J : 0, side === 1 && t < 3 ? J : 0); } return { d: h0[1 - side] - w.f[1 - side].hp, q: w.f[0].qi - q0, up: w.f[0].hp - h0[0] }; };
+  const low = (w) => { w.f[0].hp = w.f[0].red = 200; }, a = blow(S({})), b = blow(S({ lens: 5 })), c = blow(S({}), 1), d = blow(S({ coat: 5 }), 1); ok(a.d > 0 && Math.abs(b.d / a.d - 1.5) < .06, `生存: 放大镜 ${a.d}→${b.d}`); ok(c.d > 0 && Math.abs(d.d / c.d - .93 ** 5) < .06, `生存: 厚外套 ${c.d}→${d.d}`); ok(Math.abs(blow(S({ ink: 4 })).q / a.q - 2.4) < .05, '生存: 墨水瓶'); ok(Math.abs(blow(S({ candle: 3 }), 0, low).d / a.d - 1.9) < .08 && blow(S({ candle: 3 })).d === a.d, '生存: 蜡烛头只在血少时有用');
+  { const w = W(S({ candy: 4 }, { hp: 500 })); let got = 0, dealt = 0; for (let t = 0; t < 200; t++) { w.ev = []; step(w, t % 12 < 2 ? J : 0, 0); for (const e of w.ev) if (e.k === 'hit' && e.i === 1) dealt += e.v; } got = w.f[0].hp - 500; ok(dealt > 100 && Math.abs(got - dealt * .24) <= 1, `生存: 糖果盒 打 ${dealt} 回 ${got}`); const x = W(S({ candy: 4 })); for (let t = 0; t < 200; t++) step(x, t % 12 < 2 ? J : 0, 0); ok(x.f[0].hp === 1000, '生存: 满血时不再回血'); }
+  { const sta = (s) => { const w = W(s); w.f[0].x = -300; step(w, DASH | R, 0); step(w, 0, 0); return 100 - w.f[0].sta; }; ok(Math.abs(sta(S({ boots: 2 })) / sta(S({})) - .3) < .02, `生存: 好鞋子 ${sta(S({}))}→${sta(S({ boots: 2 }))}`); const tr = (s) => { const w = W(s); w.f[0].x = -400; w.f[1].x = 400; w.f[0].qi = 300; step(w, J | K, 0); for (let t = 0; t < 120; t++) step(w, 0, 0); const q = w.f[0].qi; for (let t = 0; t < 100; t++) step(w, 0, 0); return w.f[0].tr ? q - w.f[0].qi : -1; }; ok(Math.abs(tr(S({ watch: 2 })) / tr(S({})) - .2) < .02, '生存: 怀表'); const aq = (s) => { const w = W(s); w.f[0].x = -400; w.f[1].x = 400; w.f[0].aq = 0; for (let t = 0; t < 100; t++) step(w, 0, 0); return w.f[0].aq; }; ok(Math.abs(aq(S({ dove: 3 })) / aq(S({})) - 2.8) < .05, '生存: 信鸽'); }
+  { const w = W(S({})); w.f[0].x = -400; w.f[1].x = 400; for (let t = 0; t < 60 * 130; t++) { w.ev = []; step(w, 0, 0); } ok(w.ph === 'fight', '生存: 不应当有时间限制'); w.f[1].hp = 1; w.f[0].x = 0; w.f[1].x = 50; let t = 0; for (; t < 900 && w.ph !== 'over'; t++) { w.ev = []; step(w, t % 12 < 2 ? J : 0, 0); } ok(w.ph === 'over' && w.winner === 0, '生存: 打倒对手应当马上结束这一场'); }
+  { const s = S({ lens: 2, tea: 1 }); ok(!valid(s) && !valid(null) && !valid({}) && !valid({ ...S({}), hp: 0 }) && !valid({ ...S({}), id: 'x' }) && !valid({ ...S({}), n: NaN }) && !valid(S({ lens: 9 })) && !valid(S({ x: 1 })) && valid(S({ lens: 5 })), '生存: 坏掉的存档应当丢掉'); }
+  ok(ITEMS.every((i) => atlas.ui.names['it_' + i.id] !== undefined), '生存: 缺少物件图标');
+  for (const [k, id] of IDS.entries()) { const a = trip(id, k % 4, 40 + k), b = k < 3 ? trip(id, k % 4, 40 + k) : a; ok(!a.stuck && a.n < 60 && a.by, `生存 ${id}: 一趟没有结束`); ok(JSON.stringify(a) === JSON.stringify(b), `生存 ${id}: 同样的一趟结果不同`); }
 }
 if (bad.length) { console.error(`✗ ${bad.length}/${n} 项失败`); bad.forEach((m) => console.error('  - ' + m)); process.exit(1); }
 console.log(`✓ 战斗测试 ${n} 项通过；随机与 AI 对局最大连段 ${maxC}，含必杀 ${maxS}`);
