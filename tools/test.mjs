@@ -168,5 +168,11 @@ let maxC = 0, maxS = 0;
   for (let i = 0; i < 40; i++) { const g = game(IDS[i % IDS.length], IDS[(i + 1 + (i >> 3)) % IDS.length], i % 4, i + 900); ok(g.win >= 0, `第 ${i} 局没有结束`); maxC = Math.max(maxC, g.maxC); maxS = Math.max(maxS, g.maxS); }
   ok(maxC <= CAP + 40 && maxS <= CAP_SUP + 40, `伤害上限被突破 ${maxC}/${maxS}`);
 }
+// What the computer prefers, in general and against one opponent, has to name choices it really has.
+for (const id of IDS) {
+  const T = FIGHTERS[id].ai, own = new Set([...T.near, ...T.mid, ...T.far].map((p) => p[1])), four = (v, lo, hi) => v.length === 4 && v.every((x) => x >= lo && x <= hi);
+  ok(four(T.pace, .4, 2), `${id} 出手节奏越界`); for (const k in T.lean) ok(own.has(k) && four(T.lean[k], .2, 3.5), `${id} 倾向 ${k}`);
+  for (const o in T.vs) { ok(IDS.includes(o) && o !== id, `${id} 针对的对手 ${o} 不存在`); for (const k in T.vs[o]) ok(own.has(k) && four(T.vs[o][k], .2, 6) && four(T.vs[o][k].map((x, l) => x * (T.lean?.[k]?.[l] ?? 1)), .2, 3.5), `${id} 对 ${o} 的 ${k}`); }
+}
 if (bad.length) { console.error(`✗ ${bad.length}/${n} 项失败`); bad.forEach((m) => console.error('  - ' + m)); process.exit(1); }
 console.log(`✓ 战斗测试 ${n} 项通过；随机与 AI 对局最大连段 ${maxC}，含必杀 ${maxS}`);

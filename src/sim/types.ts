@@ -61,7 +61,7 @@ export interface FighterDef {
 /** [weight, keys]. Keys are written as on the keyboard: W S for up and down, F forward, R back, J K L U I O; a number holds them that long, a space starts the next press. */
 export type Pick = [number, string];
 export interface AiPlan {
-  heavy?: boolean; /** How long it waits between actions at each level, 1 is normal. */ pace: [number, number, number, number]; /** How much more or less often it opens with a choice at each level. */ lean?: Record<string, number[]>;
+  heavy?: boolean; /** How long it waits between actions at each level, 1 is normal. */ pace: [number, number, number, number]; /** How much more or less often it opens with a choice at each level. */ lean?: Record<string, number[]>; /** The same against one particular opponent, on top of lean. */ vs?: Record<string, Record<string, number[]>>;
   near: Pick[]; mid: Pick[]; far: Pick[]; /** What follows a move that hit. */ route: Record<string, Pick[]>; sup: Record<string, string>;
   /** Sets off its own trap when the foe is this close to it. */ trap?: [string, string, number]; /** Its I sets these off when the foe stands near one. */ boom?: string; /** Answers a threat. */ ctr?: string; /** Answers a shot. */ wall?: string; /** Holds S+U back until this much is gathered. */ save?: number;
 }
