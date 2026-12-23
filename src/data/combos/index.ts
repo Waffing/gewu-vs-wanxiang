@@ -1,6 +1,7 @@
 import type { Move } from '../../sim/types.ts';
 import { faraday, galileo, newton, zhangheng } from './gewu.ts';
 import { alhazen, franklin, lovelace, mendeleev } from './last.ts';
+import { SETS } from './sets.ts';
 import { anning, archimedes, davinci, mozi } from './wanxiang.ts';
 /** Combination moves: throws, follow-ups, air strings and the stronger set used while transformed. */
 export const COMBOS: Record<string, Record<string, Move>> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes, franklin, alhazen, lovelace, mendeleev };
@@ -15,6 +16,6 @@ const EXTRA: Record<string, Record<string, NonNullable<Move['big']>>> = {
 };
 /** Joins everything onto a fighter's own list. */
 export function equip(id: string, M: Record<string, Move>) {
-  for (const k in LINKS[id]) M[k].then = LINKS[id][k]; Object.assign(M, COMBOS[id]); if (!M.aj.chain) M.aj.chain = 'aj2'; for (const k in EXTRA[id]) M[k].big = [...(M[k].big ?? []), ...EXTRA[id][k]];
+  for (const k in LINKS[id]) M[k].then = LINKS[id][k]; Object.assign(M, COMBOS[id]); if (!M.aj.chain) M.aj.chain = 'aj2'; for (const T of [EXTRA, SETS]) for (const k in T[id]) M[k].big = [...(M[k].big ?? []), ...T[id][k]];
   for (const k of ['i', 'wi', 'si', 'wi2']) { const m = M[k], L = m?.hits?.at(-1); if (!m || m.big?.some((b) => b[1] === 'sigil')) continue; const t0 = m.frz?.[0] ?? 6; m.big = [...(m.big ?? []), [Math.max(2, t0), 'sigil', 0, 0, k === 'si' ? 210 : 150]]; if (L) { const x = L.box[0] + L.box[2] / 2; m.big.push([L.t[0], 'wave', Math.min(90, x), 0, k === 'si' ? 210 : 120], [L.t[0], 'boom', Math.min(110, Math.max(30, x)), 56, k === 'si' ? 190 : 120]); } }
 }

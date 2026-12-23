@@ -1,13 +1,13 @@
 """Writes every clip's key poses to src/assets/clips.json. The game blends between them live."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import anims
+import anims, anims_combo
 from rig import BASE
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets', 'clips.json')
 
 
 def build():
-    out = {}
+    out = {}; anims_combo.install(anims.CHARS)
     for c, table in list(anims.CHARS.items()) + list(anims.AIDS.items()):
         out[c] = {}
         for n, a in table.items():

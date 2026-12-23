@@ -10,13 +10,13 @@ import { B, arena, run, create, step } from './lab.mjs';
 import { game } from './balance.mjs';
 let n = 0; const bad = []; const ok = (c, m) => { n++; if (!c) bad.push(m); };
 const { J, K, U, D, L, R, DASH, SK, SP, AS } = B, load = (f) => JSON.parse(readFileSync(new URL('../src/assets/' + f, import.meta.url))), atlas = load('atlas.json'), clips = load('clips.json');
-const BIG = new Set([...readFileSync(new URL('../src/render/moves.ts', import.meta.url), 'utf8').split('BIGFX')[1].matchAll(/([a-zA-Z]+)\(a\) \{/g)].map((m) => m[1]));
+const BIG = new Set([...readFileSync(new URL('../src/render/moves.ts', import.meta.url), 'utf8').split('BIGFX')[1].matchAll(/([a-zA-Z]+)(?:\(a\) \{|: thing\()/g)].map((m) => m[1]));
 const KEY = { j1: [J], sj: [D | J], wj: [U | J], u: [SK], wu: [U | SK], su: [D | SK], i: [SP], wi: [U | SP], si: [D | SP] };
 
 for (const id of IDS) {
   const M = FIGHTERS[id].moves, A = clips[id];
   for (const [k, m] of Object.entries(M)) {
-    if (m.clip) { ok(m.clip.every(([c, a, b]) => A[c] && Math.max(a, b) <= A[c].n + 1) && m.clip[0][3] === 0 && m.clip.every((q, i) => q[4] > q[3] && (!i || q[3] === m.clip[i - 1][4])) && m.clip.at(-1)[4] === m.n, `${id}.${k}: 动作片段不连续或不存在 ${JSON.stringify(m.clip)}`); } else ok(A[k] && A[k].n === m.n, `${id}.${k}: 动画 ${A[k]?.n} 帧，招式 ${m.n} 帧`);
+    ok(A[k] && A[k].n === m.n, `${id}.${k}: 动画 ${A[k]?.n} 帧，招式 ${m.n} 帧`);
     for (const b of m.big ?? []) ok(BIG.has(b[1]), `${id}.${k}: 缺少大型特效 ${b[1]}`); for (const q of m.then ?? []) ok(M[q[1]], `${id}.${k}: 追加段 ${q[1]} 不存在`); if (m.ctr) ok(M[m.ctr[2]], `${id}.${k}: 反击招不存在`); if (m.crash) ok(PROJ[m.crash], `${id}.${k}: 缺少 ${m.crash}`); if (m.boom) ok(PROJ[m.boom[2]], `${id}.${k}: 缺少 ${m.boom[2]}`); if (m.boom2) ok(PROJ[m.boom2[2]], `${id}.${k}: 缺少 ${m.boom2[2]}`); for (const q of [...(m.deal ?? []), ...(m.cast ?? []), ...(m.swap ? [m.swap[1]] : [])]) ok(M[q], `${id}.${k}: 变化招 ${q} 不存在`);
     for (const h of m.hits ?? []) ok(h.t[1] < m.n && (m.grab || h.t[0] >= 5), `${id}.${k}: 判定时间不合理`); for (const s of m.spawn ?? []) ok(PROJ[s[1]], `${id}.${k}: 缺少 ${s[1]}`);
     for (const f of m.fx ?? []) ok(atlas.fx.anims[f[1]], `${id}.${k}: 缺少特效 ${f[1]}`);
@@ -198,5 +198,27 @@ for (const id of IDS) for (const seed of [1, 77, 123456789, 2147483646]) {
   ok(ITEMS.every((i) => atlas.ui.names['it_' + i.id] !== undefined), '生存: 缺少物件图标');
   for (const [k, id] of IDS.entries()) { const a = trip(id, k % 4, 40 + k), b = k < 3 ? trip(id, k % 4, 40 + k) : a; ok(!a.stuck && a.n < 60 && a.by, `生存 ${id}: 一趟没有结束`); ok(JSON.stringify(a) === JSON.stringify(b), `生存 ${id}: 同样的一趟结果不同`); }
 }
+// Impact: a finishing blow stops the whole world, in three weights; rapid series do not; keys pressed meanwhile are kept.
+{
+  const stop = (id, k, dir = 0, tr = false) => { const w = arena(id, id === 'newton' ? 'anning' : 'newton', 46); if (tr) { w.f[0].tr = true; w.f[0].qi = 300; } let most = 0, moved = 0, px = 0; run(w, 60, [[0, k | dir]], [], (w) => { most = Math.max(most, w.imp); if (w.imp > 0) { if (px !== null && Math.abs(w.f[1].x - px) > .01) moved++; px = w.f[1].x; } else px = w.f[1].x; }); return [most, moved]; };
+  for (const id of IDS) { const [a, m] = stop(id, J, U); ok(a >= 9 && a <= 30, `${id}: W+J 命中应当让画面停住 ${a}`); ok(m <= 1, `${id}: 停住时对手不应当移动 ${m}`); const [b] = stop(id, J); ok(b === 0, `${id}: 第一下普攻不应当停住整个画面 ${b}`); }
+  let w = arena('newton', 'anning', 46), fell = 0; run(w, 90, [[0, J], [9, J]], [], (w) => { if (w.f[0].mv === 'j2') fell = 1; }); ok(fell, '停顿中按下的键应当留住');
+}
+// Chains named in every guide to this kind of game, for all twelve: each next key is pressed when the last blow lands.
+{
+  const CH = 6, chain = (id, plan, gap = 46) => { const w = arena(id, id === 'newton' ? 'anning' : 'newton', gap); w.f[0].qi = 300; let i = 0, wait = 0, con = true, seen = []; for (let t = 0; t < 420; t++) { const f = w.f[0]; let b = 0; if (i < plan.length && wait <= 0 && (plan[i][1] === 'dash' ? f.st === 'dash' && f.t >= 4 : plan[i][1] === 'shot' ? f.st === 'move' && f.t >= CH + (FIGHTERS[id].moves[f.mv]?.spawn?.at(-1)[0] ?? 99) : con)) { b = plan[i++][0]; wait = 4; con = false; } step(w, b, 0); wait--; if (w.ev.some((e) => e.k === 'hit' && e.i === 1)) con = true; const now = f.st === 'dash' ? '冲' : f.st === 'move' ? f.mv : ''; if (now && now !== seen.at(-1)) seen.push(now); } return { s: seen.join('>'), w }; };
+  for (const id of IDS) {
+    const want = (n, plan, re, gap) => { const { s, w } = chain(id, plan, gap); ok(re.test(s), `${id}: ${n} 没有连上 ${s}`); ok(w.f[1].hp < 1000 && w.f[1].hp >= 500, `${id}: ${n} 伤害 ${1000 - w.f[1].hp}`); };
+    want('J J W+J', [[J], [J], [U | J]], /^j1>j2>wj/); want('J J J S+U', [[J], [J], [J], [D | SK]], /^j1>j2>j3>su/); want('J J W+J W+U', [[J], [J], [U | J], [U | SK]], /^j1>j2>wj>wu/); want('W+J W+J', [[U | J], [U | J]], /^wj>wj2/);
+    want('J J J 冲 S+I', [[J], [J], [J], [DASH | R], [D | SP, 'dash']], /^j1>j2>j3>冲>si/); want('J J 冲 J J', [[J], [J], [DASH | R], [J, 'dash'], [J]], /^j1>j2>冲>j1>j2/);
+    const u = chain(id, [[SK], [DASH | R, 'shot']], 300).s; ok(FIGHTERS[id].moves.u.spawn ? /^u\w*>冲/.test(u) : true, `${id}: 远攻出手后应当能冲上去 ${u}`);
+    if (!FIGHTERS[id].moves.sj.ctr) want('S+J S+J', [[D | J], [D | J]], /^sj>sj2/);
+  }
+}
+// A blow that ends a technique and strikes forward carries its target a long way.
+{ let far = 0, all = 0; for (const id of IDS) for (const k of ['sj2', 'u2', 'su2']) { const m = FIGHTERS[id].moves[k], h = m?.hits?.at(-1); if (!h || m.air || !(h.lv === 'H' || h.lv === 'B') || h.kb[0] < 3 || h.kb[1] <= 0 || h.kb[1] >= 8) continue; const w = arena(id, id === 'newton' ? 'anning' : 'newton', 60), f = w.f[0]; Object.assign(f, { st: 'move', mv: k, an: k, t: 0, at: 0, con: 0, hits: m.hits.map(() => -9999) }); w.f[1].x = f.x + 60; const x0 = w.f[1].x; run(w, 110); if (w.f[1].hp < 1000) { all++; if (Math.abs(w.f[1].x - x0) > 130) far++; } } ok(all >= 5 && far >= all * .8, `收尾重击应当打得远 ${far}/${all}`); }
+// Every technique brings its own large thing, and nobody borrows a pose from another move.
+{ const SETS = (await import('../src/data/combos/sets.ts')).SETS; for (const id of IDS) { ok(Object.keys(SETS[id]).length >= 7, `${id}: 大道具太少 ${Object.keys(SETS[id]).length}`); for (const k in SETS[id]) for (const b of SETS[id][k]) { ok(FIGHTERS[id].moves[k] && b[0] >= 2 && b[0] < FIGHTERS[id].moves[k].n, `${id}.${k}: 道具时间不合理`); ok(b[4] <= 190, `${id}.${k}: 道具过大 ${b[4]}`); } }
+  const T = load('../../art/moves.json'); for (const id of IDS) for (const [k, m] of Object.entries(FIGHTERS[id].moves)) ok(T[id]?.[k]?.n === m.n && JSON.stringify(T[id][k].hits) === JSON.stringify((m.hits ?? []).map((h) => [h.t[0], h.t[1], h.every ?? 0])), `${id}.${k}: 动作时间表过期，先运行 tools/moves.mjs 再运行 art/clips.py`); }
 if (bad.length) { console.error(`✗ ${bad.length}/${n} 项失败`); bad.forEach((m) => console.error('  - ' + m)); process.exit(1); }
 console.log(`✓ 战斗测试 ${n} 项通过；随机与 AI 对局最大连段 ${maxC}，含必杀 ${maxS}`);

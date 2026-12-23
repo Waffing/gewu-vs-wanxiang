@@ -38,6 +38,8 @@ export class Gl {
   /** Copies the rectangle x0..x1, y0..y1 of a pixel buffer of width bw to (x0+dx, y0+dy). Alpha is 0 or 255 only. */
   put(t: Tex, px: Uint8Array, bw: number, x0: number, y0: number, x1: number, y1: number, dx = 0, dy = 0) { if (x1 <= x0 || y1 <= y0) return; if (this.tex === t) this.flush(); const g = this.g; g.bindTexture(g.TEXTURE_2D, t.t); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ROW_LENGTH, bw); g.texSubImage2D(g.TEXTURE_2D, 0, x0 + dx, y0 + dy, x1 - x0, y1 - y0, g.RGBA, g.UNSIGNED_BYTE, px, (y0 * bw + x0) * 4); g.pixelStorei(g.UNPACK_ROW_LENGTH, 0); }
   drop(t: Tex) { this.g.deleteTexture(t.t); this.live = this.live.filter((q) => q !== t); this.store = this.store.filter((q) => q[1] !== t); if (this.tex === t) this.tex = null; }
+  /** Somebody else has bound a texture of their own. */
+  forget() { this.tex = null; }
   begin(w: number, h: number) { const g = this.g; if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } this.w = w; this.h = h; g.viewport(0, 0, w, h); g.clearColor(.08, .07, .13, 1); g.clear(g.COLOR_BUFFER_BIT); this.draws = this.quads = 0; }
   /** View: units per half screen and offset, with y up. */
   view(sx: number, sy: number, ox: number, oy: number) { this.flush(); this.v = [sx, sy, ox, oy]; }

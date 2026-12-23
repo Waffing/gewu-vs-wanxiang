@@ -28,8 +28,6 @@ export interface Move {
   /** Which form the move takes, by the element whose turn it is. */ deal?: string[]; /** Picks that element up. */ draws?: boolean;
   /** With three elements in hand: the form for three of each kind, and for a mixed hand. */ cast?: string[];
   /** Large effects: tick, name, forward, up, size in percent. */ big?: [number, string, number, number, number?][];
-  /** Poses borrowed from other clips: clip, from, to, played between these ticks. Without it the clip named like the move is used. */ clip?: [string, number, number, number, number][];
-  /** Whole turns of the body: from, to, degrees. */ rot?: [number, number, number][];
 }
 export interface ProjSpec {
   life: number; box: [number, number, number, number]; hit?: Omit<Hit, 't' | 'box'>; from?: number; to?: number; max: number; vx?: number; vy?: number; g?: number; roll?: boolean; home?: number; pull?: [number, number]; one?: boolean; sup?: boolean; ring?: number; aid?: boolean; solid?: boolean; last?: Partial<Hit>;
@@ -91,4 +89,4 @@ export interface Side {
 export interface Rules { rounds: number; time: number; train?: boolean; inf?: boolean; map?: string; team?: [string[], string[]]; side?: [Side, Side]; heal?: number; /** Which foe of an endless run this is; time 0 means no clock. */ nth?: number }
 /** Members fight one after another; at is the one on stage. */
 export interface Team { ids: string[]; at: number }
-export interface World { t: number; ph: Phase; pt: number; time: number; round: number; f: [Fighter, Fighter]; pr: Proj[]; nid: number; frz: number; slow: number; by: number; ev: Ev[]; rules: Rules; winner: number; last: number; map: string; team: [Team, Team] | null }
+export interface World { t: number; ph: Phase; pt: number; time: number; round: number; f: [Fighter, Fighter]; pr: Proj[]; nid: number; frz: number; slow: number; by: number; /** ticks the whole world still stands after a heavy blow, and when that last ended */ imp: number; impAt: number; ev: Ev[]; rules: Rules; winner: number; last: number; map: string; team: [Team, Team] | null }

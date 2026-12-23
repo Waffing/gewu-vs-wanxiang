@@ -2,9 +2,9 @@ import type { FighterDef } from '../../sim/types.ts';
 import { h } from '../kit.ts';
 export const archimedes: FighterDef = {
   id: 'archimedes', name: '阿基米德', title: '寻找支点的人', years: '约前287–约前212', camp: 'wanxiang', field: '力学 · 几何', note: '长杠杆够得最远，用杠杆的尖端打中，伤害更高。', color: '#d2b13c', color2: '#fff6cc',
-  pow: 0.98, speed: 3.75, jump: 8.5, weight: 1.06, trans: { name: '支点', text: '不管远近，杠杆招式都能打出最重的一击', kind: 'lever', cd: 0 },
+  pow: 1.019, speed: 3.75, jump: 8.5, weight: 1.06, trans: { name: '支点', text: '不管远近，杠杆招式都能打出最重的一击', kind: 'lever', cd: 0 },
   ai: {
-    heavy: true, pace: [1.42, 1.27, 0.73, 0.63], lean: { J: [0.63, 1.15, 1.08, 0.69], U: [0.88, 1.48, 0.82, 0.4], SU: [0.71, 1.18, 1.57, 0.82], WJ: [0.84, 1.56, 0.43, 1.34], FSJ: [0.56, 0.4, 0.83, 1.05], FL: [0.54, 1.37, 1.99, 1.71] }, vs: { davinci: { WU: [1, 1, 1.75, 1.23] }, anning: { WJ: [2.72, 1, 1, 1], J: [0.65, 1, 1, 1] }, newton: { WJ: [1.72, 1, 1, 1] }, galileo: { WU: [2.54, 1, 1, 1] }, faraday: { WJ: [1.7, 1, 1, 1] }, mozi: { WJ: [1.59, 1, 1, 1] } },
+    heavy: true, pace: [1.43, 1.44, 0.6, 1.03], lean: { J: [0.63, 1.15, 1.08, 0.69], U: [0.88, 1.48, 0.82, 0.4], SU: [0.71, 1.18, 1.57, 0.82], WJ: [0.84, 1.56, 0.43, 1.34], FSJ: [0.56, 0.4, 0.83, 1.05], FL: [0.54, 1.37, 1.99, 1.71] }, vs: { davinci: { WU: [1, 1, 1.75, 1.23] }, anning: { WJ: [2.72, 1, 1, 1], J: [0.65, 1, 1, 1], WU: [1, 1, 1.9, 1] }, newton: { WJ: [1.72, 1, 1, 1] }, galileo: { WU: [2.54, 1, 1, 1] }, faraday: { WJ: [1.7, 1, 1, 1] }, mozi: { WJ: [1.59, 1, 1, 1] }, franklin: { WU: [1.18, 1, 1, 1] } },
     near: [[34, 'J'], [16, 'WJ'], [12, 'SJ'], [10, 'U'], [9, 'RL'], [8, 'RK'], [10, 'WU'], [5, 'K']], mid: [[26, 'J'], [14, 'FSJ'], [12, 'WJ'], [16, 'U'], [14, 'SU'], [12, 'FL'], [8, 'FK'], [8, 'R8']], far: [[30, 'SU'], [24, 'U'], [28, 'F8 FL'], [18, 'F16']],
     route: { j1: [[1, 'J']], j2: [[1, 'J']], j3: [[6, 'WJ'], [4, 'J']], j4: [[1, 'SU'], [1, 'FL']], sj: [[1, 'SU'], [1, 'FL']], wj: [[4, 'FK'], [2, 'U'], [1, 'FL']], u: [[2, 'FL'], [8, '']], su: [[1, 'FL']], au: [[1, 'FK']] },
     sup: { j3: 'I', j4: 'WI', sj: 'WI', wj: 'WI', u: 'I', su: 'WI', aj: 'I' },
