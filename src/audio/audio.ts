@@ -52,6 +52,10 @@ export class Sound {
       case 'spring': T('triangle', 260, 980, .13, .30); T('triangle', 980, 520, .12, .16, { w: .10 }); break;
       case 'bow': N('bandpass', 1500, 4800, .09, .5, { q: 1.5 }); T('triangle', 520, 190, .10, .40); break;
       case 'gear': [0, .05, .10, .15].forEach((w, i) => { T('square', 900 + i * 60, 700, .022, .13, { w }); N('bandpass', 2400, 1800, .02, .3, { w, q: 3 }); }); break;
+      case 'tip': T('triangle', 190, 760, .14, .42); T('square', 1480, 1480, .05, .09, { w: .05 }); N('bandpass', 1100, 3200, .10, .34, { q: 2 }); break;
+      case 'croak': T('sawtooth', 130, 250, .10, .2); T('sawtooth', 150, 290, .12, .2, { w: .09 }); T('sine', 220, 880, .16, .26, { w: .04 }); N('lowpass', 1800, 300, .14, .4); break;
+      case 'star1': case 'star2': case 'star3': case 'star4': { const f = [1175, 1319, 1568, 1976][+n[4] - 1]; T('triangle', f, f, .26, .2); T('sine', f * 2, f * 2, .16, .08, { w: .03 }); break; }
+      case 'star0': [1976, 1568, 1319, 1175].forEach((f, i) => T('triangle', f, f, .14, .12, { w: i * .035 })); break;
       case 'gong': [147, 221, 311, 392].forEach((f, i) => T('sine', f, f * .985, 1.1 - i * .18, .34 - i * .06, { a: .006 })); N('lowpass', 900, 200, .14, .4); break;
       case 'call': N('bandpass', 600, 3400, .20, .5, { a: .06 }); [784, 1175, 1568].forEach((f, i) => T('triangle', f, f, .20, .17, { w: i * .05 })); break;
       case 'leave': N('bandpass', 2600, 700, .18, .3, { a: .03 }); break;
@@ -68,8 +72,8 @@ export class Sound {
     }
   }
   event(e: Ev) {
-    const m: Record<string, string> = { guard: 'guard', break: 'break', armor: 'guard', dash: 'dash', jump: 'jump', jump2: 'jump', land: 'land', floor: 'floor', slam: 'quake', wallhit: 'floor', phase: 'phase', vanish: 'phase', burst: 'burst', tech: 'tech', deny: 'deny', super: 'super', trans: 'trans', untrans: 'phase', ready: 'ready', fight: 'fight', ko: 'ko', rock: 'floor', rise: 'wood', block: 'wood', counter: 'thunder', sweep: 'wipe', aid: 'call', aidEnd: 'leave' };
-    if (e.k === 'hit') this.play('hit' + e.s); else if (e.k === 'se') this.play(e.s!); else if (e.k === 'boom') this.play(e.s === 'stoneB' ? 'quake' : 'blast'); else if (m[e.k]) this.play(m[e.k]);
+    const m: Record<string, string> = { guard: 'guard', break: 'break', armor: 'guard', dash: 'dash', jump: 'jump', jump2: 'jump', land: 'land', floor: 'floor', slam: 'quake', wallhit: 'floor', phase: 'phase', vanish: 'phase', burst: 'burst', tech: 'tech', deny: 'deny', super: 'super', trans: 'trans', untrans: 'phase', ready: 'ready', fight: 'fight', ko: 'ko', rock: 'floor', rise: 'wood', block: 'wood', tip: 'tip', counter: 'thunder', sweep: 'wipe', aid: 'call', aidEnd: 'leave' };
+    if (e.k === 'hit') this.play('hit' + e.s); else if (e.k === 'se') this.play(e.s!); else if (e.k === 'boom') this.play(e.s === 'stoneB' ? 'quake' : e.s === 'toadB' ? 'croak' : 'blast'); else if (e.k === 'mark') { if (e.x !== undefined) this.play('star' + Math.min(4, e.v ?? 1)); else if (!e.v) this.play('star0'); } else if (m[e.k]) this.play(m[e.k]);
   }
   /** An original eight-bar battle loop in D minor. */
   music(on: boolean, soft = false) { if (on === this.on && soft === this.soft) return; this.on = on; this.soft = soft; clearInterval(this.timer); if (!on || !this.c) return; this.step = 0; this.at = this.c.currentTime + .08; this.timer = window.setInterval(() => this.pump(), 60); }

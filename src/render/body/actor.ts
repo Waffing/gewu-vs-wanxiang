@@ -1,5 +1,6 @@
 import clips from '../../assets/clips.json' with { type: 'json' };
-import { MODELS, drawFace, type Model } from './chars.ts';
+import { MODELS, drawFace } from './chars.ts';
+import type { Model } from './model.ts';
 import { Raster, trail } from './raster.ts';
 import { BASE, CH, NC, Soft, joints, put, type Part, type Pose } from './rig.ts';
 

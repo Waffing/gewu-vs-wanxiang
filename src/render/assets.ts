@@ -4,13 +4,15 @@ import ui from '../assets/ui.png?inline';
 import stage1 from '../assets/stage1.png?inline';
 import stage2 from '../assets/stage2.png?inline';
 import stage3 from '../assets/stage3.png?inline';
+import stage4 from '../assets/stage4.png?inline';
+import stage5 from '../assets/stage5.png?inline';
 import faces from '../assets/faces.png?inline';
 import fx from '../assets/fx.png?inline';
-const SRC: Record<string, string> = { ui, stage1, stage2, stage3, faces, fx };
+const SRC: Record<string, string> = { ui, stage1, stage2, stage3, stage4, stage5, faces, fx };
 export type Frame = [number, number, number, number, number, number];
 interface Sheet { frames: Frame[]; names: Record<string, number> }
-type Alts = Record<'newton' | 'anning' | 'faraday' | 'mozi', { alt: [number[], number[]][] }>;
-export interface Meta extends Alts { fx: { frames: Frame[]; anims: Record<string, [number, number]> }; stage1: Sheet; stage2: Sheet; stage3: Sheet; faces: Sheet; ui: Sheet }
+type Alts = Record<'newton' | 'anning' | 'faraday' | 'mozi' | 'galileo' | 'zhangheng' | 'davinci' | 'archimedes', { alt: [number[], number[]][] }>;
+export interface Meta extends Alts { fx: { frames: Frame[]; anims: Record<string, [number, number]> }; stage1: Sheet; stage2: Sheet; stage3: Sheet; stage4: Sheet; stage5: Sheet; faces: Sheet; ui: Sheet }
 const img = (n: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('图片加载失败：' + n)); i.src = SRC[n]; });
 
 export class Assets {

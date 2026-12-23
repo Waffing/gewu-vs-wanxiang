@@ -12,7 +12,7 @@ export const AID_MAX = 100, AID_RATE = 100 / 780;
 function fighter(i: 0 | 1, id: string, help: string, max = 1000, atk = 1): Fighter {
   return { i, id, help, max, atk, aq: 60, aid: null, up: false, x: i ? 150 : -150, y: 0, vx: 0, vy: 0, face: i ? -1 : 1, st: 'idle', t: 0, mv: '', an: 'idle', at: 0, hp: max, red: max, qi: 0, sta: 100, stCd: 0, tired: false, jumps: 2, adash: 1, airUse: 0,
     hs: 0, stun: 0, inv: 0, plat: false, dropT: 0, hits: [], con: 0, next: '', cN: 0, cD: 0, cSup: false, cT: 0, cUse: [], cLast: '', safe: false, hard: false, float: 0, bnc: 0, gface: 0,
-    tr: false, trCd: 0, taken: 0, buf: [0, 0, 0, 0, 0, 0], bdir: [0, 0, 0, 0, 0, 0], held: 0, px: 0, py: 0, mid: 0, techT: 0, ghost: 0, wins: 0 };
+    tr: false, trCd: 0, taken: 0, buf: [0, 0, 0, 0, 0, 0], bdir: [0, 0, 0, 0, 0, 0], held: 0, px: 0, py: 0, mid: 0, techT: 0, ghost: 0, wins: 0, mk: 0, mkT: 0 };
 }
 
 export function create(a: string, b: string, rules: Rules, help: [string, string] = [HELP[0], HELP[1]]): World {
@@ -42,6 +42,7 @@ function neutral(f: Fighter) {
   if (air(f)) set(f, 'air', f.vy > 0 ? 'jump' : 'fall'); else set(f, 'idle');
 }
 
+const kind = (f: Fighter, k: string) => f.tr && def(f).trans.kind === k, jumps = (f: Fighter) => (def(f).jumps ?? 2) + (kind(f, 'wing') ? 2 : 0);
 const free = (f: Fighter) => f.tr && def(f).trans.kind === 'free';
 function useSta(f: Fighter, v: number) { if (free(f) && (f.st !== 'guard' && f.st !== 'guardhit')) return; f.sta -= v; f.stCd = 42; if (f.sta <= 0) { f.sta = 0; f.tired = true; } }
 
@@ -65,9 +66,9 @@ function wanted(f: Fighter, minCat: number, chain?: string): string | null {
   for (const k of [4, 3, 0]) {
     if (f.buf[k] <= 0) continue; const d = f.bdir[k]; let id = '';
     if (k === 4) id = a ? 'ai' : d === 1 ? 'wi' : d === -1 ? 'si' : 'i';
-    else if (k === 3) id = a ? 'au' : d === 1 ? 'wu' : d === -1 ? 'su' : 'u';
-    else id = a ? 'aj' : d === 1 ? 'wj' : d === -1 ? 'sj' : chain ?? 'j1';
-    if (a && f.airUse >= 3) continue;
+    else if (k === 3) id = a ? (d === 1 && M.awu ? 'awu' : d === -1 && M.asu ? 'asu' : 'au') : d === 1 ? 'wu' : d === -1 ? 'su' : 'u';
+    else id = a ? (d === -1 && M.asj ? 'asj' : chain ?? 'aj') : d === 1 ? 'wj' : d === -1 ? 'sj' : chain ?? 'j1';
+    if (a && f.airUse >= (def(f).airMax ?? 3)) continue;
     if (k === 0 && chain && id === chain) { f.buf[k] = 0; return id; }
     if (id === 'si' && f.qi < 300 && f.qi >= 100) id = 'i';
     if (ok(id)) { f.buf[k] = 0; return id; }
@@ -132,10 +133,12 @@ function act(w: World, f: Fighter) {
   const dir = (f.held & B.R ? 1 : 0) - (f.held & B.L ? 1 : 0), frozen = w.ph !== 'fight';
   if (f.stCd > 0) f.stCd--; else if (f.sta < 100) { f.sta = Math.min(100, f.sta + (f.tired ? .5 : f.st === 'guard' ? .22 : .75)); if (f.tired && f.sta >= 40) f.tired = false; }
   if (f.tr && f.st !== 'trans' && !w.rules.inf && !w.rules.side?.[f.i].ever) { f.qi -= .32; if (f.qi <= 0) { f.qi = 0; endTrans(w, f); } }
+  if (f.mkT > 0 && !kind(o, 'mark') && --f.mkT <= 0) f.mk = 0;
+  if (kind(f, 'tick') && f.trCd <= 0 && w.ph === 'fight' && !['trans', 'hurt', 'fly', 'bounce', 'lie', 'stun'].includes(f.st)) { const T = D.trans; f.trCd = T.cd; spawn(w, f, T.shot!, T.dx ?? 0, T.dy ?? 0); }
   if (w.rules.inf) { f.sta = 100; f.tired = false; f.qi = 300; }
   switch (f.st) {
     case 'idle': case 'run': case 'land': case 'guard': {
-      f.jumps = 2; f.adash = free(f) ? 2 : 1; f.airUse = 0; if (f.st !== 'guard' || f.t > 14) faceIdle(f, o, dir);
+      f.jumps = jumps(f); f.adash = free(f) ? 2 : 1; f.airUse = 0; if (f.st !== 'guard' || f.t > 14) faceIdle(f, o, dir);
       if (frozen) { f.vx *= .7; if (f.st !== 'idle') set(f, 'idle'); break; }
       if (tryTrans(w, f)) break;
       if (f.buf[2] > 0 && f.bdir[2] !== 0 && tryPhase(w, f)) break;
@@ -150,6 +153,7 @@ function act(w: World, f: Fighter) {
     }
     case 'air': {
       if (f.an === 'jump' && f.vy < .6) { f.an = 'fall'; f.at = 0; }
+      if (D.glide) { const g = f.vy <= -D.glide && !!(f.held & B.K) && !frozen; if (g !== (f.an === 'glide') && (g || f.an === 'glide')) { f.an = g ? 'glide' : 'fall'; f.at = 0; } }
       if (!frozen) { const id = wanted(f, 0); if (id) { begin(w, f, id, true); break; } if ((f.buf[2] > 0 && f.bdir[2] !== 0 && tryPhase(w, f)) || tryDash(w, f) || tryJump(w, f)) break; f.vx += cl(dir * D.speed - f.vx, -.34, .34); tryAid(w, f); }
       break;
     }
@@ -196,7 +200,7 @@ function stepMove(w: World, f: Fighter) {
   if (w.ph === 'fight' && w.frz <= 0) {
     if (m.cat < 3) tryAid(w, f);
     const c = m.cancel ?? 999;
-    if (m.chain && t >= c && f.buf[0] > 0 && !air(f) && f.bdir[0] === 0) { const id = wanted(f, 0, m.chain); if (id) return begin(w, f, id, true); }
+    if (m.chain && t >= c && f.buf[0] > 0 && air(f) === !!m.air && f.bdir[0] === 0) { const id = wanted(f, 0, m.chain); if (id) return begin(w, f, id, true); }
     if (f.con && t >= c) {
       const id = wanted(f, m.cat + (m.cat === 3 ? 1 : m.cat === 2 ? 1 : 1)); if (id && id !== f.mv) return begin(w, f, id, true);
       if (f.buf[2] > 0 && f.bdir[2] !== 0 && tryPhase(w, f)) return; if (m.cat < 3 && tryDash(w, f)) return;
@@ -209,12 +213,13 @@ function stepMove(w: World, f: Fighter) {
 
 function spawn(w: World, f: Fighter, k: string, dx: number, dy: number) {
   const s = PROJ[k], o = foe(w, f); if (s.one) for (const q of w.pr) if (q.o === f.i && q.k === k && !q.dead) q.dead = 1;
+  if (s.many) { const own = w.pr.filter((q) => q.o === f.i && q.k === k && !q.dead); if (own.length >= s.many) { own[0].dead = 1; w.ev.push({ k: 'pop', s: k, x: own[0].x, y: own[0].y }); } }
   let x = f.x + dx * f.face, y = f.y + dy;
   if (k === 'orbit') { const d = cl((o.x - f.x) * f.face, 30, 300); x = f.x + d * f.face; y = Math.max(50, Math.abs(o.x - x) < 90 ? o.y + 44 : 50); }
   if (k === 'pillar') { y = 0; if (Math.abs(x) > HALF + 20) return; } if (s.still || k === 'well') { x = cl(x, -HALF + 20, HALF - 20); if (dy === 0) y = f.plat && onPlat(w, x, f.y) ? f.y : 0; }
   if (s.onFoe) { x = f.x + cl((o.x - f.x) * f.face, 30, s.onFoe) * f.face; y = Math.abs(o.x - x) < 60 ? o.y + dy : dy; }
   let dmg = s.hit?.dmg ?? 0; if (k === 'orbit') { dmg += Math.min(80, Math.round(f.taken * .2)); f.taken = 0; }
-  const T = s.lob; w.pr.push({ id: w.nid++, k, o: f.i, x, y, vx: T ? cl((o.x - x) / T, f.face > 0 ? .8 : -9.5, f.face > 0 ? 9.5 : -.8) : (s.vx ?? 0) * f.face, vy: T ? cl((o.y + 24 - y) / T + (s.g ?? 0) * T / 2, 4, 11) : s.vy ?? 0, face: f.face, t: 0, n: 0, last: -9999, a: dx, tx: 0, ty: 0, dead: 0, dmg });
+  const T = s.lob; w.pr.push({ id: w.nid++, k, o: f.i, x, y, vx: T ? cl((o.x - x) / T, f.face > 0 ? .8 : -9.5, f.face > 0 ? 9.5 : -.8) : (s.vx ?? 0) * f.face, vy: T ? cl((o.y + 24 - y) / T + (s.g ?? 0) * T / 2, 4, 11) : s.vy ?? 0, face: f.face, t: 0, n: 0, last: -9999, a: dx, tx: s.swing ? x : 0, ty: 0, dead: 0, dmg });
 }
 
 function box(f: Fighter): [number, number, number, number] {
@@ -242,7 +247,7 @@ function strikes(w: World) {
 
 /** Applies one hit. Returns 1 for a clean hit, 2 for a guarded one, 3 for armour. */
 function hurt(w: World, o: Fighter, a: Fighter, h: Hit, dir: number, src: string, x: number, y: number, proj: boolean): number {
-  const m = moveOf(o), sup = (def(a).moves[src]?.cat === 3) || !!PROJ[src]?.sup, from = proj ? -dir : sgn(a.x - o.x);
+  const m = moveOf(o), m0 = proj ? null : moveOf(a), sup = (def(a).moves[src]?.cat === 3) || !!PROJ[src]?.sup, from = proj ? -dir : sgn(a.x - o.x);
   if ((o.st === 'guard' || o.st === 'guardhit') && o.face === from) {
     const lose = h.brk ? 62 : h.gd ?? h.dmg * .30; useSta(o, lose); o.hp = Math.max(1, o.hp - (sup ? Math.round(h.dmg * .12 * a.atk) : 0)); o.red = Math.min(o.red, o.hp + 0); a.qi = gain(w, a, h.dmg * .05);
     if (o.sta <= 0 || h.brk) { o.stun = 50; set(o, 'stun'); o.vx = dir * 3; o.hs = 14; w.ev.push({ k: 'break', x, y, i: o.i }); clearCombo(o); return 2; }
@@ -253,17 +258,22 @@ function hurt(w: World, o: Fighter, a: Fighter, h: Hit, dir: number, src: string
   if (arm) { if (!(m!.arm && o.t >= m!.arm[0] && o.t <= m!.arm[1])) o.trCd = def(o).trans.cd; const d = Math.round(h.dmg * .5 * a.atk); o.hp = Math.max(1, o.hp - d); o.taken += d; o.hs = 4; w.ev.push({ k: 'armor', x, y, i: o.i, v: d }); return 3; }
   const fresh = !(o.st === 'hurt' || o.st === 'fly' || o.st === 'bounce' || o.st === 'stun'), counter = !!m && fresh; if (fresh) clearCombo(o);
   o.cN++; if (sup) o.cSup = true; const rep = o.cUse.filter((s) => s === src).length, stale = src !== o.cLast ? rep : 0; if (src !== o.cLast) { o.cUse.push(src); o.cLast = src; }
+  const A = def(a), tip = !!h.tip && (kind(a, 'lever') || Math.abs(o.x - a.x) >= h.tip); if (tip) w.ev.push({ k: 'tip', x, y, i: o.i });
+  const plus = (A.marks ? 1 + A.marks[2] * o.mk : 1) * (tip ? 1.35 : 1) * (m0?.air && kind(a, 'wing') ? 1.15 : 1), burn = h.burn ? h.burn * o.mk : 0;
   const scale = Math.max(sup ? .5 : .3, 1 - .055 * (o.cN - 1)) * (stale ? .5 : 1) * (counter ? 1.12 : 1), cap = o.cSup ? CAP_SUP : CAP;
-  const d = Math.max(1, Math.min(Math.round(h.dmg * scale * a.atk), Math.max(1, cap - o.cD))); o.cD += d; o.hp = Math.max(0, o.hp - d); o.taken += d;
+  const d = Math.max(1, Math.min(Math.round((h.dmg * plus + burn) * scale * a.atk), Math.max(1, cap - o.cD))); o.cD += d; o.hp = Math.max(0, o.hp - d); o.taken += d;
+  if (h.burn && o.mk) { o.mk = 0; w.ev.push({ k: 'mark', i: o.i, v: 0 }); }
+  else if (A.marks && (h.mark || (kind(a, 'mark') && m0 && m0.cat < 2))) { o.mk = Math.min(A.marks[0], o.mk + (h.mark ?? 1)); o.mkT = A.marks[1]; w.ev.push({ k: 'mark', x, y, i: o.i, v: o.mk }); }
+  if (def(o).marks && a.mk > 0 && fresh && !kind(o, 'mark')) { a.mk--; w.ev.push({ k: 'mark', i: a.i, v: a.mk }); }
   a.qi = gain(w, a, sup ? 0 : d * .24); o.qi = gain(w, o, d * .11);
   const kd = o.cD >= cap || o.cN >= 34 || o.cT >= COMBO_TICKS, dec = Math.max(.5, 1 - .022 * o.cN) * (stale ? .7 : 1), up = air(o) || h.fly || o.hp <= 0 || kd;
-  o.hs = h.hs; o.mv = ''; o.face = -dir as 1 | -1; if (!up && dir === 0) faceTo(o, a);
+  o.hs = h.hs + (tip ? 3 : 0); o.mv = ''; o.face = -dir as 1 | -1; if (!up && dir === 0) faceTo(o, a);
   if (up) {
     let vy = h.kb[1]; if (vy >= 0 && air(o)) vy = Math.max(vy, 3.1); if (vy > 0) vy *= Math.max(.62, 1 - .02 * o.cN) / def(o).weight; if (vy >= 0 && vy < 3 && !air(o)) vy = 4;
     o.vx = dir * h.kb[0]; o.vy = vy; o.plat = false; if (o.y <= 0) o.y = .01; o.float = h.float ?? 0; o.hard = !!h.hard || o.hp <= 0; o.techT = 0; set(o, 'fly'); o.stun = Math.round(h.stun * dec);
     if (kd) { o.safe = true; o.inv = 90; o.hard = true; w.ev.push({ k: 'limit', x: o.x, y: o.y, i: o.i }); }
   } else { o.vx = dir * h.kb[0]; o.stun = Math.max(9, Math.round(h.stun * dec)); if (h.bind) { o.stun = Math.max(o.stun, 24); } set(o, 'hurt', o.cN % 2 ? 'hurt' : 'hurt2'); wall(w, o, a, proj, dir); }
-  w.ev.push({ k: 'hit', x, y, s: h.lv, v: d, f: dir, i: o.i, d: counter ? 1 : 0, r: h.hs }); if (o.hp <= 0) w.ev.push({ k: 'last', x, y, i: o.i });
+  w.ev.push({ k: 'hit', x, y, s: tip && h.lv !== 'B' ? 'H' : h.lv, v: d, f: dir, i: o.i, d: counter ? 1 : 0, r: h.hs }); if (o.hp <= 0) w.ev.push({ k: 'last', x, y, i: o.i });
   return 1;
 }
 /** Cosine from a short series, so every machine gets the same bits. */
@@ -277,7 +287,7 @@ function physics(w: World, f: Fighter) {
   const m = moveOf(f), was = f.y; f.x += f.vx;
   if (air(f) || f.vy > 0) {
     let g = G * (m?.grav ?? 1); if (f.st === 'dash' || f.st === 'burst') g = 0; if (f.st === 'fly') g = f.float > 0 ? G * .5 : G * (1 + .03 * f.cN); if (f.float > 0 && f.vy < 0 && f.st === 'fly') f.vy *= .7;
-    f.vy = Math.max(-14, f.vy - g); f.y += f.vy; f.vx *= f.st === 'fly' ? .99 : 1;
+    f.vy = Math.max(-14, f.vy - g); if (f.st === 'air' && f.an === 'glide' && f.held & B.K) f.vy = Math.max(f.vy, -def(f).glide!); f.y += f.vy; f.vx *= f.st === 'fly' ? .99 : 1;
     const P = f.vy <= 0 && f.dropT <= 0 && !(f.st === 'move' && m?.landLag) ? plats(w).find((p) => f.x > p.x0 - 6 && f.x < p.x1 + 6 && was >= p.y && f.y <= p.y) : undefined;
     if (f.vy <= 0 && f.y <= 0) { f.y = 0; land(w, f, false); }
     else if (P) { f.y = P.y; land(w, f, true); }
@@ -312,17 +322,19 @@ function shots(w: World) {
   for (const p of w.pr) {
     const s = PROJ[p.k], a = w.f[p.o], o = w.f[1 - p.o]; if (p.dead) { p.dead++; continue; } p.t++;
     if (s.ring) { const q = p.t * .075 + p.a * 2.0944, r = s.ring * Math.min(1, p.t / 14); p.x = a.x + cosA(q) * r; p.y = a.y + 48 + cosA(q + 1.5708) * r * .34; p.tx = cosA(q + 1.5708); p.face = sgn(o.x - a.x); }
+    else if (s.swing) { const [amp, per, len] = s.swing, dx = amp * cosA(p.t / per * 6.283185307 + (p.face > 0 ? 3.14159265 : 0)), nx = p.tx + dx; p.vx = nx - p.x || .01; p.x = nx; if (p.t === 1) p.ty = p.y; p.y = p.ty - Math.sqrt(len * len - dx * dx); }
     else if (s.home) {
-      const ready = p.k !== 'sword' || p.t >= 14 + (p.a + 60) / 20 * 2; if (p.k === 'sword' && !ready) { p.x = a.x + p.a; p.tx = 0; p.ty = 1; }
+      const ready = !s.wait || p.t >= s.wait + (p.a + 60) / 20 * 2; if (!ready) { p.x = a.x + p.a; p.tx = 0; p.ty = 1; }
       else { let dx = o.x - p.x, dy = o.y + 44 - p.y; const l = Math.sqrt(dx * dx + dy * dy) || 1; dx /= l; dy /= l; if (p.k === 'orb' || (p.vx === 0 && p.vy === 0)) { p.vx = p.k === 'orb' ? p.vx * .82 + dx * s.home * .3 : dx * s.home; p.vy = p.k === 'orb' ? p.vy * .82 + dy * s.home * .3 : dy * s.home; } p.x += p.vx; p.y += p.vy; const q = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1; p.tx = p.vx / q; p.ty = p.vy / q; }
-    } else { p.x += p.vx; p.y += p.vy; if (p.k === 'finch') p.y += cosA(p.t * .2 + p.id) * .9; if (s.g) { p.vy -= s.g; if (!s.lob && p.y < 20) { p.y = 20; p.vy = p.vy < -2 ? -p.vy * .45 : 0; } } }
+    } else { if (s.turn) { p.vx = s.vx! * p.face * (1 - p.t / s.turn); if (p.t > s.turn) { p.y += (a.y + 46 - p.y) * .1; if (Math.abs(p.x - a.x) < 24) { p.dead = 1; continue; } } } p.x += p.vx; p.y += p.vy; if (p.k === 'finch') p.y += cosA(p.t * .2 + p.id) * .9; if (s.g) { p.vy -= s.g; if (!s.lob && p.y < 20) { p.y = 20; p.vy = p.vy < -2 ? -p.vy * .45 : 0; } } }
     if (s.burst && (p.y < 6 || (p.t > 4 && o.inv <= 0 && o.hp > 0 && lap(projBox(p), box(o))))) { p.dead = 1; spawnAt(w, a, s.burst, p.x, Math.max(0, p.y - 30), p.vx < 0 ? -1 : 1, 0); w.ev.push({ k: 'boom', x: p.x, y: Math.max(6, p.y), s: s.burst }); continue; }
+    if (s.mine && p.t > 16 && o.inv <= 0 && o.hp > 0 && o.st !== 'lie' && Math.abs(o.x - p.x) < s.mine[0] && o.y - p.y < 64 && o.y > p.y - 20) { p.dead = 1; spawnAt(w, a, s.mine[1], p.x, p.y, o.x < p.x ? -1 : 1, 0); w.ev.push({ k: 'boom', x: p.x, y: p.y, s: s.mine[1] }); continue; }
     if (s.wall) {
       if (p.t === 1) w.ev.push({ k: 'rise', x: p.x, y: p.y }); const d = o.x - p.x, pass = o.st === 'dash' || o.st === 'phase' || o.st === 'fly' || o.st === 'bounce' || o.st === 'lie' || (o.st === 'move' && o.inv > 0); if (Math.abs(d) > 21 || pass || o.y - p.y > 80 || p.tx === 0) p.tx = sgn(d); else if (p.t > 9) o.x = p.x + p.tx * 21;
-      for (const q of w.pr) if (q.o !== p.o && !q.dead && (!lone(q.k) || q.k === 'well') && lap(projBox(p), projBox(q))) { q.dead = 1; if (PROJ[q.k].roll && q.k !== 'beast') p.ty = s.wall; w.ev.push({ k: 'pop', s: q.k, x: q.x, y: q.y }, { k: 'block', x: q.x, y: q.y }); if (++p.ty >= s.wall) { p.dead = 1; w.ev.push({ k: 'pop', s: p.k, x: p.x, y: p.y }); break; } } if (p.dead) continue;
+      for (const q of w.pr) if (q.o !== p.o && !q.dead && (!lone(q.k) || q.k === 'well') && lap(projBox(p), projBox(q))) { q.dead = 1; if (PROJ[q.k].solid) p.ty = s.wall; w.ev.push({ k: 'pop', s: q.k, x: q.x, y: q.y }, { k: 'block', x: q.x, y: q.y }); if (++p.ty >= s.wall) { p.dead = 1; w.ev.push({ k: 'pop', s: p.k, x: p.x, y: p.y }); break; } } if (p.dead) continue;
     }
     if (!s.still && p.k !== 'pillar' && p.k !== 'orbit' && p.k !== 'well' && !s.roll && !s.aid && !s.wall && p.y < 3 && p.t > 3 && !s.sup) { p.dead = 1; w.ev.push({ k: 'pop', s: p.k, x: p.x, y: p.y }); continue; }
-    if (p.k === 'sword' && p.y < 4) { p.dead = 1; w.ev.push({ k: 'pop', s: p.k, x: p.x, y: 4 }); continue; }
+    if (s.wait && p.y < 4) { p.dead = 1; w.ev.push({ k: 'pop', s: p.k, x: p.x, y: 4 }); continue; }
     if (p.t >= s.life || Math.abs(p.x) > HALF + 340 || (s.aid && Math.abs(p.x) > HALF) || (s.solid && Math.abs(p.x) > HALF - 8)) { p.dead = 1; w.ev.push({ k: 'pop', s: p.k, x: p.x, y: p.y }); continue; }
     if (p.k === 'pillar' && p.t === 1) w.ev.push({ k: 'rock', x: p.x, y: 0 });
     if (s.pull && p.t >= (s.from ?? 0) && p.t <= (s.to ?? 999) && o.inv <= 0 && o.hs <= 0 && o.st !== 'dash' && o.st !== 'lie') { const dx = p.x - o.x; if (Math.abs(dx) < s.pull[0] && Math.abs(dx) > 5 && Math.abs(o.y + 40 - p.y) < 120) { o.x += sgn(dx) * s.pull[1] * (o.st === 'guard' || o.st === 'guardhit' ? .45 : 1); if (o.st === 'fly') o.vy += .12; } }
