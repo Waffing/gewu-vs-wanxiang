@@ -16,31 +16,36 @@ export class Sound {
   play(n: string) {
     const c = this.c; if (!c || this.sfx <= 0) return; if (c.currentTime - (this.last[n] ?? -1) < .045) return; this.last[n] = c.currentTime; const T = this.tone.bind(this), N = this.noise.bind(this);
     switch (n) {
-      case 'swing': N('bandpass', 900, 3200, .11, .62, { a: .02, q: 1.4 }); break;
-      case 'swingH': N('bandpass', 420, 1700, .18, .84, { a: .035, q: 1.2 }); break;
+      case 'swing': N('bandpass', 1100, 4200, .10, .66, { a: .015, q: 1.2 }); break;
+      case 'swingH': N('bandpass', 380, 2100, .19, .95, { a: .035, q: 1 }); N('highpass', 3000, 6500, .09, .2, { a: .04 }); break;
       case 'thrust': N('bandpass', 1800, 5200, .09, .56, { a: .01, q: 2 }); T('triangle', 1500, 2400, .06, .05); break;
-      case 'hitS': N('lowpass', 2600, 300, .09, .62); T('triangle', 210, 70, .11, .62); break;
-      case 'hitC': N('highpass', 2600, 5200, .06, .34); T('square', 1500, 720, .05, .10); T('triangle', 320, 95, .09, .46); break;
-      case 'hitE': N('highpass', 2800, 6400, .07, .36); T('sawtooth', 1500, 260, .06, .15); T('triangle', 300, 90, .09, .46); break;
-      case 'hitH': N('lowpass', 1900, 160, .17, .78); T('sine', 170, 42, .22, .86); T('square', 420, 120, .06, .12); break;
-      case 'hitB': N('lowpass', 1500, 90, .36, .92); T('sine', 130, 30, .42, 1); T('sawtooth', 240, 45, .16, .20); N('highpass', 3800, 900, .12, .22); break;
+      case 'hitS': N('highpass', 3400, 1500, .035, .5); N('lowpass', 3000, 260, .11, .72); T('triangle', 230, 58, .13, .7); T('sine', 120, 46, .14, .5); break;
+      case 'hitC': N('highpass', 3200, 6400, .09, .5); T('square', 1900, 700, .05, .12); N('lowpass', 2600, 300, .09, .5); T('triangle', 300, 70, .13, .6); T('triangle', 2640, 2480, .16, .10, { w: .01 }); break;
+      case 'hitE': N('highpass', 2800, 7200, .12, .46); T('sawtooth', 1700, 160, .09, .2); T('triangle', 280, 66, .13, .6); T('sawtooth', 2400, 300, .05, .14, { w: .05 }); break;
+      case 'hitH': N('highpass', 4200, 1400, .05, .7); N('lowpass', 2300, 110, .26, 1); T('sine', 175, 36, .34, 1); T('triangle', 88, 40, .30, .6, { w: .02 }); T('square', 460, 90, .07, .16); N('lowpass', 420, 70, .40, .4, { w: .06 }); break;
+      case 'hitB': N('highpass', 5200, 1100, .08, .8); N('lowpass', 1900, 60, .62, 1); T('sine', 150, 26, .70, 1); T('triangle', 74, 30, .60, .8, { w: .03 }); T('sawtooth', 260, 38, .2, .24); N('bandpass', 900, 180, .55, .5, { w: .08 }); break;
       case 'guard': T('square', 1250, 900, .05, .11); T('triangle', 640, 520, .10, .26); N('bandpass', 2600, 1700, .06, .24, { q: 3 }); break;
       case 'break': T('square', 980, 160, .30, .18); N('highpass', 1600, 5600, .30, .42); T('triangle', 1960, 1200, .26, .22, { w: .03 }); T('triangle', 1480, 880, .28, .18, { w: .07 }); break;
-      case 'dash': N('bandpass', 700, 2600, .13, .66, { a: .015 }); break;
+      case 'dash': N('bandpass', 600, 3600, .15, .8, { a: .012 }); T('sine', 150, 60, .10, .3); break;
       case 'jump': T('sine', 240, 470, .10, .16); N('bandpass', 700, 1300, .07, .12); break;
       case 'land': N('lowpass', 500, 120, .08, .34); break;
-      case 'floor': N('lowpass', 700, 70, .20, .62); T('sine', 110, 40, .18, .5); break;
+      case 'floor': N('lowpass', 900, 60, .30, .85); T('sine', 120, 34, .26, .8); N('highpass', 2200, 900, .06, .2, { w: .02 }); break;
       case 'phase': T('sine', 1100, 260, .20, .22); N('bandpass', 4200, 700, .20, .22, { q: 2 }); break;
       case 'charge': T('sawtooth', 220, 880, .16, .07, { a: .05 }); T('sine', 440, 1760, .16, .12, { a: .05 }); break;
       case 'prism': [1319, 1568, 1976, 2349, 2637].forEach((f, i) => T('triangle', f, f, .22, .12, { w: i * .022 })); N('highpass', 5200, 7800, .22, .10); break;
       case 'well': T('sine', 330, 62, .50, .46, { a: .04 }); T('sine', 338, 58, .50, .26, { a: .04 }); N('lowpass', 900, 90, .40, .24, { a: .08 }); break;
       case 'blast': N('lowpass', 2400, 160, .26, .70); T('sine', 180, 520, .16, .32); break;
       case 'fall': T('sine', 900, 160, .22, .22); break;
+      case 'beam': N('bandpass', 420, 2600, .62, .8, { a: .03, q: .8 }); T('sawtooth', 98, 74, .62, .26, { a: .02 }); T('sawtooth', 147, 110, .56, .16, { a: .03 }); T('sine', 62, 40, .66, .8); T('triangle', 880, 1480, .5, .09, { a: .05 }); N('highpass', 4200, 7600, .4, .2, { w: .05 }); break;
+      case 'refl': T('triangle', 1760, 2640, .16, .3); T('square', 2200, 3300, .06, .1); N('highpass', 3000, 7000, .1, .4); break;
+      case 'grab': N('lowpass', 1800, 240, .09, .8); T('triangle', 210, 90, .1, .6); T('square', 520, 260, .05, .12); break;
+      case 'warp': T('sine', 1400, 190, .14, .3); N('bandpass', 5200, 700, .15, .5, { q: 1.4 }); break;
+      case 'domain': T('sine', 52, 30, 1.7, 1); N('bandpass', 180, 3400, 1.1, .6, { a: .7 }); [147, 220, 294, 440].forEach((f, i) => T('sawtooth', f, f, 1.1, .07, { a: .25, w: i * .06 })); T('triangle', 1175, 2349, .9, .09, { a: .3, w: .1 }); break;
       case 'quake': N('lowpass', 620, 46, .52, 1); T('sine', 92, 27, .52, .92); N('bandpass', 1500, 500, .18, .30, { w: .03 }); break;
       case 'roll': N('lowpass', 420, 260, .42, .44, { a: .04 }); T('triangle', 120, 80, .22, .24); break;
       case 'wing': N('bandpass', 520, 1500, .16, .7, { a: .05 }); N('bandpass', 520, 1500, .16, .56, { a: .05, w: .16 }); T('sawtooth', 1250, 720, .22, .07, { w: .04 }); break;
       case 'wave': N('lowpass', 320, 1700, .55, .52, { a: .28 }); N('bandpass', 1400, 500, .70, .30, { a: .10, w: .35 }); break;
-      case 'super': N('highpass', 900, 6200, .30, .28, { a: .10 }); [392, 587, 784, 1175].forEach((f, i) => T('sawtooth', f, f * 1.01, .34, .085, { w: .02 + i * .03 })); T('sine', 74, 38, .5, .74); break;
+      case 'super': N('highpass', 5600, 1500, .14, .6); T('sine', 96, 28, 1.1, 1); N('bandpass', 260, 5200, .62, .5, { a: .5, w: .04 }); [392, 587, 784, 1175].forEach((f, i) => T('sawtooth', f, f * 1.01, .42, .085, { w: .02 + i * .03 })); T('triangle', 2349, 2349, .7, .1, { w: .03 }); break;
       case 'trans': [294, 440, 587, 880, 1175].forEach((f, i) => T('square', f, f, .24, .075, { w: i * .045 })); N('lowpass', 2400, 160, .4, .4); break;
       case 'burst': N('lowpass', 3200, 120, .4, .8); T('sine', 260, 48, .36, .62); T('triangle', 1175, 2349, .22, .16); break;
       case 'zap': N('highpass', 2400, 7200, .30, .46, { q: 2 }); T('sawtooth', 1900, 180, .10, .22); T('square', 90, 110, .32, .20, { a: .01 }); [.07, .15, .22].forEach((d) => T('sawtooth', 2600, 300, .05, .16, { w: d })); break;
@@ -72,8 +77,8 @@ export class Sound {
     }
   }
   event(e: Ev) {
-    const m: Record<string, string> = { guard: 'guard', break: 'break', armor: 'guard', dash: 'dash', jump: 'jump', jump2: 'jump', land: 'land', floor: 'floor', slam: 'quake', wallhit: 'floor', phase: 'phase', vanish: 'phase', burst: 'burst', tech: 'tech', deny: 'deny', super: 'super', trans: 'trans', untrans: 'phase', ready: 'ready', fight: 'fight', ko: 'ko', rock: 'floor', rise: 'wood', block: 'wood', tip: 'tip', counter: 'thunder', sweep: 'wipe', aid: 'call', aidEnd: 'leave' };
-    if (e.k === 'hit') this.play('hit' + e.s); else if (e.k === 'se') this.play(e.s!); else if (e.k === 'boom') this.play(e.s === 'stoneB' ? 'quake' : e.s === 'toadB' ? 'croak' : 'blast'); else if (e.k === 'mark') { if (e.x !== undefined) this.play('star' + Math.min(4, e.v ?? 1)); else if (!e.v) this.play('star0'); } else if (m[e.k]) this.play(m[e.k]);
+    const m: Record<string, string> = { guard: 'guard', break: 'break', armor: 'guard', dash: 'dash', jump: 'jump', jump2: 'jump', land: 'land', floor: 'floor', slam: 'quake', wallhit: 'floor', phase: 'phase', vanish: 'phase', burst: 'burst', tech: 'tech', deny: 'deny', super: 'super', trans: 'trans', untrans: 'phase', ready: 'ready', fight: 'fight', ko: 'ko', rock: 'floor', rise: 'wood', block: 'wood', tip: 'tip', counter: 'thunder', refl: 'refl', grab: 'grab', warp: 'warp', sweep: 'wipe', aid: 'call', aidEnd: 'leave' };
+    if (e.k === 'hit') this.play('hit' + e.s); else if (e.k === 'se') this.play(e.s!); else if (e.k === 'boom') this.play(e.s === 'stoneB' ? 'quake' : e.s === 'toadB' ? 'croak' : 'blast'); else if (e.k === 'mark') { if (e.x !== undefined) this.play('star' + Math.min(4, e.v ?? 1)); else if (!e.v) this.play('star0'); } else if (m[e.k]) { this.play(m[e.k]); if (e.k === 'super' && (e.v ?? 0) >= 300) this.play('domain'); }
   }
   /** An original eight-bar battle loop in D minor. */
   music(on: boolean, soft = false) { if (on === this.on && soft === this.soft) return; this.on = on; this.soft = soft; clearInterval(this.timer); if (!on || !this.c) return; this.step = 0; this.at = this.c.currentTime + .08; this.timer = window.setInterval(() => this.pump(), 60); }

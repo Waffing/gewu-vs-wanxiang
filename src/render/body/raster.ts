@@ -60,7 +60,7 @@ export class Raster {
   grow(x0: number, y0: number, x1: number, y1: number) { this.x0 = Math.min(this.x0, x0); this.y0 = Math.min(this.y0, y0); this.x1 = Math.max(this.x1, x1); this.y1 = Math.max(this.y1, y1); }
 }
 
-const TR: Record<string, number[]> = { w: ([[255, 255, 255], [206, 236, 255], [120, 178, 240], [66, 108, 196]] as Tone[]).map((c) => rgba(c)), o: ([[255, 255, 246], [255, 230, 150], [244, 158, 66], [190, 84, 40]] as Tone[]).map((c) => rgba(c)) };
+const TR: Record<string, number[]> = { w: ([[255, 255, 255], [255, 255, 255], [178, 226, 255], [70, 150, 236]] as Tone[]).map((c) => rgba(c)), o: ([[255, 255, 255], [255, 250, 220], [255, 206, 104], [236, 120, 44]] as Tone[]).map((c) => rgba(c)) };
 const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16);
 /** Crescent behind the weapon. seg holds base x,y, tip x,y and life (0..1) from oldest to newest. */
 export function trail(r: Raster, seg: number[][], col: 'w' | 'o') {
@@ -68,7 +68,7 @@ export function trail(r: Raster, seg: number[][], col: 'w' | 'o') {
   const one = (a: number[], b: number[], c: number[]) => {
     const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-3) return; const x0 = Math.max(1, Math.floor(Math.min(a[0], b[0], c[0]) + r.ox)), x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0]) + r.ox) + 1), y0 = Math.max(1, Math.floor(r.oy - Math.max(a[1], b[1], c[1]))), y1 = Math.min(h - 1, Math.ceil(r.oy - Math.min(a[1], b[1], c[1])) + 1); if (x0 >= x1 || y0 >= y1) return; r.grow(x0, y0, x1, y1);
     for (let j = y0; j < y1; j++) { const Y = r.oy - j - .5 - c[1]; for (let i = x0, q = j * w + i; i < x1; i++, q++) { if (z[q] > -9000) continue; const X = i + .5 - r.ox - c[0], u = ((b[1] - c[1]) * X + (c[0] - b[0]) * Y) / d, v = ((c[1] - a[1]) * X + (a[0] - c[0]) * Y) / d, t = 1 - u - v; if (u < -.02 || v < -.02 || t < -.02) continue;
-      const age = Math.max(0, Math.min(1, u * a[3] + v * b[3] + t * c[3])), al = u * a[2] + v * b[2] + t * c[2], th = .06 + .62 * age ** 1.3, k = (al - 1 + th) / Math.max(th, .01); if (k <= 0 || age * 1.15 + .02 <= BY[(j & 3) * 4 + (i & 3)] * .55) continue; const s = k * .75 + age * .5; px[q] = C[s > .98 ? 0 : s > .66 ? 1 : s > .36 ? 2 : 3]; } }
+      const age = Math.max(0, Math.min(1, u * a[3] + v * b[3] + t * c[3])), al = u * a[2] + v * b[2] + t * c[2], th = .08 + .78 * age ** 1.1, k = (al - 1 + th) / Math.max(th, .01); if (k <= 0 || age * 1.15 + .02 <= BY[(j & 3) * 4 + (i & 3)] * .55) continue; const s = k * .75 + age * .5; px[q] = C[s > .8 ? 0 : s > .5 ? 1 : s > .28 ? 2 : 3]; } }
   };
   for (let i = 0; i < n; i++) { const p = seg[i], q = seg[i + 1], a0 = [p[0], p[1], 0, p[4]], t0 = [p[2], p[3], 1, p[4]], a1 = [q[0], q[1], 0, q[4]], t1 = [q[2], q[3], 1, q[4]]; one(a0, t0, t1); one(a0, t1, a1); }
 }

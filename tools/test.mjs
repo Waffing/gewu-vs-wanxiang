@@ -8,21 +8,24 @@ import { B, arena, run, create, step } from './lab.mjs';
 import { game } from './balance.mjs';
 let n = 0; const bad = []; const ok = (c, m) => { n++; if (!c) bad.push(m); };
 const { J, K, U, D, L, R, DASH, SK, SP, AS } = B, load = (f) => JSON.parse(readFileSync(new URL('../src/assets/' + f, import.meta.url))), atlas = load('atlas.json'), clips = load('clips.json');
+const BIG = new Set([...readFileSync(new URL('../src/render/moves.ts', import.meta.url), 'utf8').split('BIGFX')[1].matchAll(/([a-zA-Z]+)\(a\) \{/g)].map((m) => m[1]));
 const KEY = { j1: [J], sj: [D | J], wj: [U | J], u: [SK], wu: [U | SK], su: [D | SK], i: [SP], wi: [U | SP], si: [D | SP] };
 
 for (const id of IDS) {
   const M = FIGHTERS[id].moves, A = clips[id];
   for (const [k, m] of Object.entries(M)) {
-    ok(A[k] && A[k].n === m.n, `${id}.${k}: 动画 ${A[k]?.n} 帧，招式 ${m.n} 帧`);
-    for (const h of m.hits ?? []) ok(h.t[1] < m.n && h.t[0] >= 5, `${id}.${k}: 判定时间不合理`); for (const s of m.spawn ?? []) ok(PROJ[s[1]], `${id}.${k}: 缺少 ${s[1]}`);
+    if (m.clip) { ok(m.clip.every(([c, a, b]) => A[c] && Math.max(a, b) <= A[c].n + 1) && m.clip[0][3] === 0 && m.clip.every((q, i) => q[4] > q[3] && (!i || q[3] === m.clip[i - 1][4])) && m.clip.at(-1)[4] === m.n, `${id}.${k}: 动作片段不连续或不存在 ${JSON.stringify(m.clip)}`); } else ok(A[k] && A[k].n === m.n, `${id}.${k}: 动画 ${A[k]?.n} 帧，招式 ${m.n} 帧`);
+    for (const b of m.big ?? []) ok(BIG.has(b[1]), `${id}.${k}: 缺少大型特效 ${b[1]}`); for (const q of m.then ?? []) ok(M[q[1]], `${id}.${k}: 追加段 ${q[1]} 不存在`); if (m.ctr) ok(M[m.ctr[2]], `${id}.${k}: 反击招不存在`); if (m.crash) ok(PROJ[m.crash], `${id}.${k}: 缺少 ${m.crash}`); if (m.boom) ok(PROJ[m.boom[2]], `${id}.${k}: 缺少 ${m.boom[2]}`);
+    for (const h of m.hits ?? []) ok(h.t[1] < m.n && (m.grab || h.t[0] >= 5), `${id}.${k}: 判定时间不合理`); for (const s of m.spawn ?? []) ok(PROJ[s[1]], `${id}.${k}: 缺少 ${s[1]}`);
     for (const f of m.fx ?? []) ok(atlas.fx.anims[f[1]], `${id}.${k}: 缺少特效 ${f[1]}`);
   }
   for (const s of ['idle', 'run', 'jump', 'fall', 'land', 'dash', 'guard', 'guardhit', 'hurt', 'hurt2', 'fly', 'drop', 'bounce', 'lie', 'getup', 'tech', 'stun', 'burst', 'trans', 'win', 'ko', 'intro']) ok(A[s], `${id}: 缺少动画 ${s}`);
   for (const foe of IDS) for (const [k, [bits]] of Object.entries(KEY)) { if (k === 'su' && (id === 'faraday' || id === 'mozi' || id === 'zhangheng')) continue; // a stake, a wall and a buried toad, tested below          // every ground move starts and connects
-    const w = arena(id, foe, k === 'u' || k === 'su' ? 110 : 56); w.f[0].qi = 300; const ev = run(w, 130, [[0, bits]]);
+    const w = arena(id, foe, k === 'u' || k === 'su' ? 110 : 56); w.f[0].qi = 300; const ev = run(w, 130, k === 'sj' && M.sj.ctr ? [[0, bits], [14, J]] : [[0, bits]]); // a stance strikes with a second J
     ok(ev.some((e) => e.k === 'hit' && e.i === 1), `${id}.${k} 打 ${foe}: 没有命中`);
   }
-  for (const [k, bits] of [['aj', J], ['au', SK], ['ai', SP]]) { const w = arena(id, IDS[1], k === 'au' && id !== 'archimedes' ? 130 : 60); w.f[0].qi = 100; let used = false; const ev = run(w, 110, [[0, K | R], [16, bits]], [], (w) => { used ||= w.f[0].mv === k; }); ok(used, `${id}.${k}: 空中没有出招`); ok(ev.some((e) => e.k === 'hit'), `${id}.${k}: 空中没有命中`); }
+  for (const [k, bits] of [['aj', J], ['au', SK], ['ai', SP]]) { // from the way down of a jump, at some height the move has to connect
+    let used = false, hit = false; for (let at = 36; at <= 58 && !hit; at += 2) { const w = arena(id, IDS[1], k === 'au' && id !== 'archimedes' ? 130 : 60); w.f[0].qi = 100; for (const f of w.f) f.x -= 330; hit = run(w, 150, [[0, K | R], [at, bits]], [], (w) => { used ||= w.f[0].mv === k; }).some((e) => e.k === 'hit'); } ok(used, `${id}.${k}: 空中没有出招`); ok(hit, `${id}.${k}: 空中没有命中`); }
   { const w = arena(id, IDS[1], 40), seen = new Set(); run(w, 90, Array.from({ length: 12 }, (_, i) => [i * 6, J]), [], (w) => seen.add(w.f[0].mv)); const c = ['j1', 'j2', 'j3', 'j4', 'j5'].filter((k) => M[k]); ok(c.every((k) => seen.has(k)), `${id}: 普攻没有连完 ${[...seen]}`); ok(w.f[1].hp <= 900 && w.f[1].hp >= 760, `${id}: 普攻连段伤害不合理 ${1000 - w.f[1].hp}`); }
 }
 { // guard: normals do no damage, facing matters, guard break stuns
@@ -33,20 +36,41 @@ for (const id of IDS) {
 { // dash goes through, phase ends behind, platform, tech, burst, transform
   let w = arena('newton', 'anning', 60); run(w, 20, [[0, DASH | R]]); ok(w.f[0].x > w.f[1].x, '冲刺应当穿过对手');
   w = arena('newton', 'anning', 60); w.f[1].qi = 100; run(w, 24, [], [[0, D, 24], [6, DASH]]); ok(w.f[1].x < w.f[0].x && w.f[1].qi === 50, '防御中按冲刺应当绕到身后');
-  w = arena(); w.f[0].x = 0; w.f[1].x = 300; run(w, 70, [[0, K], [20, K]]); ok(w.f[0].plat && w.f[0].y === PLATS[1].y, `二段跳应能站上平台 ${w.f[0].y}`); run(w, 50, [[0, D | K]]); ok(w.f[0].y === 0, '下+跳应当落下平台');
+  w = arena(); w.f[0].x = 0; w.f[1].x = 300; run(w, 80, [[0, K]]); ok(w.f[0].plat && w.f[0].y === PLATS[1].y, `一跳应能站上高平台 ${w.f[0].y}`); run(w, 60, [[0, D | K]]); ok(w.f[0].y === 0, '下+跳应当落下平台');
   for (const v of IDS) for (const map in MAPS) for (const P of MAPS[map].plats.filter((q) => q.y < 100)) { w = arena(v, 'newton', 50, { map }); w.f[0].x = (P.x0 + P.x1) / 2; w.f[1].x = 0; w.f[1].x = 300; run(w, 60, [[0, K]]); ok(w.f[0].plat && w.f[0].y === P.y, `${v}: 一段跳应能站上${MAPS[map].name}的低平台 ${w.f[0].y}`); }
-  for (const map in MAPS) for (const P of MAPS[map].plats.filter((q) => q.y >= 100)) { w = arena('mozi', 'newton', 50, { map }); w.f[0].x = (P.x0 + P.x1) / 2; w.f[1].x = w.f[0].x + 200; run(w, 80, [[0, K], [20, K]]); ok(w.f[0].plat && w.f[0].y === P.y, `${MAPS[map].name}: 二段跳应能站上高平台 ${w.f[0].y}`); }
+  for (const map in MAPS) for (const P of MAPS[map].plats.filter((q) => q.y >= 100)) { w = arena('anning', 'newton', 50, { map }); w.f[0].x = (P.x0 + P.x1) / 2; w.f[1].x = w.f[0].x + 200; run(w, 80, [[0, K]]); ok(w.f[0].plat && w.f[0].y === P.y, `${MAPS[map].name}: 一跳应能站上高平台 ${w.f[0].y}`); }
   w = arena('newton', 'anning', 200); w.f[0].qi = 100; run(w, 16, [[0, U | DASH]]); ok(w.f[0].y > 40 && w.f[0].qi === 50, 'W+L 应当瞬步到对手上方'); w = arena('newton', 'anning', 200); w.f[0].qi = 100; run(w, 16, [[0, D | DASH]]); ok(w.f[0].x > w.f[1].x && w.f[0].qi === 50, 'S+L 应当瞬步到对手身后');
   w = arena('newton', 'anning', 1200); ok(Math.abs(w.f[0].x) <= HALF, '场地边界');
-  w = arena('newton', 'anning', 50); let t = false; run(w, 110, [[0, D | J]], Array.from({ length: 12 }, (_, i) => [14 + i * 7, DASH, 2]), (w) => { t ||= w.f[1].st === 'tech'; }); ok(t, '落地前按冲刺应当受身');
+  w = arena('galileo', 'anning', 50); let t = false; run(w, 110, [[0, D | J]], Array.from({ length: 12 }, (_, i) => [14 + i * 7, DASH, 2]), (w) => { t ||= w.f[1].st === 'tech'; }); ok(t, '落地前按冲刺应当受身');
   for (const v of IDS) { w = arena(v === 'newton' ? 'anning' : 'newton', v, 44); w.f[1].qi = 120; run(w, 60, [[0, J], [12, J]], [[13, AS]]); ok(w.f[1].qi < 60 && !['hurt', 'fly'].includes(w.f[1].st), `${v}: 反制没有生效`); if (v === 'newton') ok(w.f[0].hp < 1000, '爆发应当震开对手'); }
   for (const v of IDS) { w = arena(v, 'newton', 200); w.f[0].qi = 200; run(w, 60, [[0, J], [1, K]]); ok(w.f[0].tr, `${v}: 变身失败`); const q = w.f[0].qi; run(w, 900); ok(!w.f[0].tr && w.f[0].qi < 20 && q > 150, `${v}: 变身应当随气耗尽结束`); }
-  w = arena('newton', 'anning', 44); w.f[0].qi = 200; const ev = run(w, 60, [[0, J], [1, K], [50, J, 2]]); void ev; let orb = false; run(w, 40, [[0, J]], [], (w) => { orb ||= w.pr.some((p) => p.k === 'orb'); }); ok(orb, '牛顿变身后普攻应当放出光球');
+  w = arena('newton', 'anning', 44); w.f[0].qi = 200; const ev = run(w, 110, [[0, J], [1, K]]); void ev; let orb = false; run(w, 60, [[0, J]], [], (w) => { orb ||= w.pr.some((p) => p.k === 'orb'); }); ok(orb, '牛顿变身后普攻应当放出光球');
+}
+{ // the combination moves: stances, reflections, throws, follow-ups, the air set and the transformed set
+  const used = (id, foe, gap, n, keys, o = {}) => { const w = arena(id, foe, gap), seen = new Set(); w.f[0].qi = 300; if (o.tr) w.f[0].tr = true; const ev = run(w, n, keys, o.foe ?? [], (w) => { w.f[0].mv && seen.add(w.f[0].mv); o.each?.(w); }); return { w, ev, seen, hit: ev.some((e) => e.k === 'hit' && e.i === 1) }; };
+  for (const id of IDS) {
+    const M = FIGHTERS[id].moves, foe = id === 'newton' ? 'galileo' : 'newton';
+    if (M.sj.ctr) { const q = used(id, foe, 50, 70, [[1, D | J]], { foe: [[2, J]] }); ok(q.seen.has(M.sj.ctr[2]) && q.hit && q.w.f[0].hp === 1000, `${id}: S+J 架住攻击后应当反击 ${[...q.seen]} ${q.w.f[0].hp}`); const z = used(id, foe, 50, 60, [[0, D | J]]); ok(!z.hit, `${id}: 架势本身不应当打到人`); }
+    if (M.sj.refl) { let back = false; for (let at = 4; at < 60 && !back; at += 3) { const q = used(id, 'faraday', 230, 90, [[at, D | J]], { foe: [[0, SK]] }); back = q.ev.some((e) => e.k === 'refl'); if (!back) { const z = used(id, 'davinci', 230, 90, [[at, D | J]], { foe: [[0, SK]] }); back = z.ev.some((e) => e.k === 'refl'); } } ok(back, `${id}: S+J 应当弹回飞行道具`); }
+    for (const [k, b] of [['gj', J], ['gu', SK]]) for (const g of [0, 1]) { const q = used(id, foe, 40, 110, [[6, R | b]], { foe: g ? [[0, D, 110]] : [] }); ok(q.seen.has(k) && q.hit && q.w.f[1].hp < 960 && q.w.f[1].st !== 'held', `${id}.${k}: 贴身${g ? '抓防御中的对手' : '投'}没有成功 ${[...q.seen]} ${q.w.f[1].hp} ${q.w.f[1].st}`); }
+    { let free = 0; for (let at = 2; at < 14; at++) { const q = used(id, foe, 40, 80, [[6, R | J]], { foe: [[6 + at, J]] }); if (q.w.f[1].hp === 1000) free++; } ok(free > 0 && free < 12, `${id}: 被抓时及时按 J 应当能挣脱，按晚了不能 ${free}`); }
+    { const q = used(id, foe, 60, 60, [[0, K], [14, J, 2], [18, D | J, 2]]); ok(q.seen.has('asj'), `${id}: 空中先按 J 再往下滑，应当改成俯冲 ${[...q.seen]}`); const z = used(id, foe, 40, 60, [[6, R | J, 2], [9, U | J, 2]]); ok(z.seen.has('wj') && z.w.f[1].st !== 'held', `${id}: 贴身按 J 再往上滑，应当改成挑空 ${[...z.seen]} ${z.w.f[1].st}`); }
+    { const q = used(id, foe, 130, 60, [[6, R | J]]); ok(!q.seen.has('gj'), `${id}: 离得远不应当抓到`); }
+    for (const [k, m] of Object.entries(M)) for (const [key, next, from, need] of m.then ?? []) { if (!KEY[k] || k === 'sj' && M.sj.ctr) continue; const b = key === 'J' ? J : key === 'U' ? SK : SP; let ok1 = false; for (const gap of [56, 110, 180]) for (const at of [from + 1, from + 9, from + 16]) if (!ok1) ok1 = used(id, foe, gap, 80, [[0, KEY[k][0]], [at, b, 2], [at + 4, b, 2]]).seen.has(next); ok(ok1, `${id}.${k} 接 ${next}${need ? '（命中后）' : ''}: 按键后没有出招`); }
+    for (const [k, b] of [['asj', D | J], ['asu', D | SK], ['awu', U | SK]]) { const q = used(id, foe, 60, 190, [[0, K], [14, b]]); ok(q.seen.has(k), `${id}.${k}: 空中没有出招`); ok(q.w.f[0].y === 0 || q.w.f[0].plat, `${id}.${k}: 出招后没有落地`); if (k === 'asj') { let hit = q.hit; for (const g of [30, 90, 130, 180]) hit ||= used(id, foe, g, 190, [[0, K], [16, b]]).hit; ok(hit, `${id}.asj: 没有命中`); } }
+    for (const [k, b, g] of [['Tu', SK, 130], ['Twj', U | J, 56], ['Tsj', D | J, 80]]) { const q = used(id, foe, g, 130, [[0, b]], { tr: true }); if (!M[k]) { ok(false, `${id}: 缺少 ${k}`); continue; } ok(q.seen.has(k) && q.hit, `${id}.${k}: 变身后没有出招或没有命中 ${[...q.seen]}`); const z = used(id, foe, g, 30, [[0, b]]); ok(!z.seen.has(k), `${id}.${k}: 没有变身不应当能用`); }
+    { const w = arena(id, foe, 44), seen = new Set(); run(w, 130, [[0, U | J], ...(id === 'archimedes' ? [16, 18] : [14, 16]).map((t) => [t, K]), ...Array.from({ length: 16 }, (_, i) => [24 + i * 5, J])], [], (w) => seen.add(w.f[0].mv)); ok(seen.has('aj') && seen.has('aj2'), `${id}: 空中普攻应当能连起来 ${[...seen]}`); }
+  }
 }
 for (const h of Object.keys(AIDS)) { // assistants: O calls one, it hits, leaves, then has to recharge; while being hit O breaks free instead
   for (const s of AIDS[h].spawn) ok(PROJ[s[1]], `${h}: 缺少 ${s[1]}`); ok(clips[h]?.call?.n === AIDS[h].n, `${h}: 援助动画长度不对`);
   let w = arena('newton', 'anning', h === 'darwin' ? 200 : 90, { }); w.f[0].help = h; w.f[0].aq = 100; const ev = run(w, 190, [[0, AS]], [[0, 0]]); ok(ev.some((e) => e.k === 'aid') && ev.some((e) => e.k === 'aidEnd'), `${h}: 没有出场或离场`); ok(ev.some((e) => e.k === 'hit' && e.i === 1), `${h}: 没有命中`); ok(w.f[0].aq < 30, `${h}: 用完应当重新积攒`);
   w = arena('newton', 'anning', 90); w.f[0].help = h; w.f[0].aq = 99; ok(!run(w, 5, [[0, AS]]).some((e) => e.k === 'aid'), `${h}: 没攒满不应出场`);
+}
+{ // pace: how far and how high, in body heights
+  for (const v of IDS) { let w = arena(v, 'newton', 900), top = 0; w.f[0].x = -300; w.f[1].x = 600; run(w, 90, [[0, K]], [], (w) => { top = Math.max(top, w.f[0].y); }); ok(top > 190 && top < 250, `${v}: 跳跃高度 ${top}`); w = arena(v, 'newton', 900); w.f[0].x = -1000; w.f[1].x = -200; let x = w.f[0].x; run(w, 26, [[0, DASH | R, 2]]); ok(w.f[0].x - x > 220 && w.f[0].x - x < 340, `${v}: 冲刺距离 ${w.f[0].x - x}`); }
+  const w = arena('newton', 'anning', 44); let still = 0, most = 0; run(w, 60, [[0, U | J]], [], (w) => { if (w.f[0].hs > 0 && w.f[1].hs > 0) most = Math.max(most, ++still); else still = 0; }); ok(most >= 11, `重击时双方应当同时停顿 ${most}`);
+  const q = arena('newton', 'anning', 60); q.f[0].qi = 100; let frz = 0; run(q, 80, [[0, SP]], [], (w) => { if (w.frz > 0) frz++; }); ok(frz >= 34, `必杀开场应当定格 ${frz}`);
 }
 { // rounds
   const w = create('newton', 'anning', { rounds: 2, time: 60 }); let k = 0; while (w.ph !== 'over' && k++ < 9000) { step(w, 0, 0); if (w.ph === 'fight' && w.time > 5) w.time = 5, w.f[1].hp = 500; } ok(w.winner === 0 && w.round === 2, `时间到应当按血量判胜 ${w.winner}`);

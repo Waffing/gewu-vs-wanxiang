@@ -6,7 +6,7 @@ export const HOME: Record<string, string> = { newton: 'orchard', anning: 'orchar
 const RIVAL: Record<string, string> = { newton: 'faraday', faraday: 'newton', anning: 'mozi', mozi: 'anning', galileo: 'zhangheng', zhangheng: 'galileo', davinci: 'archimedes', archimedes: 'davinci' };
 const ME: Side = {};
 /** Health of a boss that never drops its transformation: some transformations are worth more than others. First alone, then against a team, then how hard it hits. */
-const EVER: Record<string, [number, number, number?]> = { newton: [1.2, 2.85], anning: [.8, 1.95, .66], faraday: [1.02, 2.85], mozi: [.9, 2.55], galileo: [1, 2.6], zhangheng: [.88, 2.35, .74], davinci: [1.12, 2.65], archimedes: [.9, 2.4] };
+const EVER: Record<string, [number, number, number?]> = { newton: [1.08, 2.62], anning: [.84, 1.98, .7], faraday: [.95, 2.6], mozi: [1.02, 2.45], galileo: [.88, 2.45, .86], zhangheng: [.92, 2.35, .76], davinci: [1.12, 2.65], archimedes: [.83, 2.2] };
 
 /** Stages for one fighter or for a team of three. Only the foes, the ground and the handicaps differ; the fight itself is always the same. */
 export function ladder(ids: string[]): Leg[] {

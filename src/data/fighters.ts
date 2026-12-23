@@ -8,9 +8,13 @@ import { galileo } from './roster/galileo.ts';
 import { zhangheng } from './roster/zhangheng.ts';
 import { davinci } from './roster/davinci.ts';
 import { archimedes } from './roster/archimedes.ts';
+import { equip } from './combos/index.ts';
+import { SHOTS2 } from './combos/shots.ts';
 
 export const FIGHTERS: Record<string, FighterDef> = { newton, anning, faraday, mozi, galileo, zhangheng, davinci, archimedes };
+for (const id in FIGHTERS) equip(id, FIGHTERS[id].moves);
 export const PROJ: Record<string, ProjSpec> = {
+  ...SHOTS2,
   well: p(92, [-30, -30, 60, 60], 3, 10, 20, [0, 1.2], 3, 'C', { from: 14, to: 86, pull: [150, 1.75], one: true }, { every: 22 }),
   orb: p(56, [-9, -9, 18, 18], 1, 15, 16, [1.2, 1.4], 3, 'C', { home: 7.5 }),
   sword: p(84, [-13, -9, 26, 18], 1, 21, 34, [1, 3.2], 4, 'C', { from: 14, wait: 14, home: 13, sup: true }, { fly: true, gd: 5 }),
@@ -68,9 +72,9 @@ export const PROJ: Record<string, ProjSpec> = {
   claw: p(48, [-26, 0, 52, 112], 1, 39, 44, [-1.6, 8.2], 8, 'S', { from: 13, to: 19, still: true, onFoe: 250 }, { fly: true }),
   geyser: p(50, [-34, 0, 68, 220], 5, 26, 44, [.5, 7], 4, 'C', { from: 6, to: 40, sup: true, still: true, onFoe: 330, last: { fly: true, kb: [3.6, 8.6], stun: 56, hs: 14, lv: 'B', dmg: 50 } }, { fly: true, every: 6, gd: 7 }),
   globe: p(70, [-130, -20, 260, 250], 5, 24, 44, [0, 2.2], 5, 'H', { from: 6, sup: true, onFoe: 380, drag: 50, last: { fly: true, kb: [5.4, 9.6], stun: 60, hs: 20, lv: 'B', hard: true, dmg: 124 } }, { every: 10, bind: true, gd: 9 }),
-  volt: p(34, [-10, -30, 150, 78], 3, 16, 46, [0, 0], 6, 'C', { from: 1, to: 26, aid: true }, { every: 8, bind: true, gd: 6 }),
+  volt: p(34, [-10, -30, 150, 78], 3, 18, 46, [0, 0], 6, 'C', { from: 1, to: 26, aid: true }, { every: 8, bind: true, gd: 6 }),
   finch: p(100, [-13, -11, 26, 22], 1, 19, 22, [2.2, 2.6], 3, 'S', { vx: 7, aid: true }, { fly: true, gd: 5 }),
-  planet: p(150, [-13, -13, 26, 26], 1, 12, 26, [4.2, 2.6], 5, 'C', { from: 12, ring: 62, aid: true }, { fly: true, gd: 7 }),
+  planet: p(150, [-13, -13, 26, 26], 1, 11.5, 26, [4.2, 2.6], 5, 'C', { from: 12, ring: 62, aid: true }, { fly: true, gd: 7 }),
 };
 export const IDS = Object.keys(FIGHTERS);
 /** Assistants, called with O. They come from the same pool of people who died more than a hundred years ago. */
@@ -80,15 +84,15 @@ export const AIDS: Record<string, AidDef> = {
   copernicus: { id: 'copernicus', name: '哥白尼', title: '日心说的提出者', years: '1473–1543', field: '天文学', color: '#c83c48', act: '行星环绕', text: '三颗行星绕着你转，靠近的对手会被撞开', fact: '哥白尼提出地球和其他行星都绕着太阳转，改变了人们对宇宙的看法。', n: 78, dx: -30, spawn: [[22, 'planet', 0, 0], [22, 'planet', 1, 0], [22, 'planet', 2, 0]], fx: [[22, 'ring', 14, 84]], se: [[7, 'land'], [14, 'charge'], [22, 'well']] },
 };
 export const HELP = Object.keys(AIDS);
-export const PLATS: Plat[] = [{ x0: -560, x1: -330, y: 78 }, { x0: -120, x1: 120, y: 142 }, { x0: 330, x1: 560, y: 78 }];
-/** Stages differ in where one can stand above the ground: low places take one jump, high ones two. */
+export const PLATS: Plat[] = [{ x0: -800, x1: -520, y: 78 }, { x0: -150, x1: 150, y: 190 }, { x0: 520, x1: 800, y: 78 }];
+/** Stages differ in where one can stand above the ground: low places are a hop away, high ones take a full jump. */
 export const MAPS: Record<string, MapDef> = {
   orchard: { id: 'orchard', name: '苹果园天文台', plats: PLATS },
-  hall: { id: 'hall', name: '雷雨电学馆', plats: [{ x0: -470, x1: -250, y: 142 }, { x0: -115, x1: 115, y: 78 }, { x0: 250, x1: 470, y: 142 }] },
-  city: { id: 'city', name: '墨家机关城', plats: [{ x0: -640, x1: -420, y: 78 }, { x0: -330, x1: -130, y: 142 }, { x0: 130, x1: 330, y: 142 }, { x0: 420, x1: 640, y: 78 }] },
-  sky: { id: 'sky', name: '星空浑天台', plats: [{ x0: -600, x1: -370, y: 142 }, { x0: -290, x1: -90, y: 78 }, { x0: 90, x1: 290, y: 78 }, { x0: 370, x1: 600, y: 142 }] },
-  studio: { id: 'studio', name: '文艺复兴工坊', plats: [{ x0: -480, x1: -270, y: 78 }, { x0: -105, x1: 105, y: 142 }, { x0: 270, x1: 480, y: 78 }] },
+  hall: { id: 'hall', name: '雷雨电学馆', plats: [{ x0: -690, x1: -430, y: 190 }, { x0: -140, x1: 140, y: 78 }, { x0: 430, x1: 690, y: 190 }] },
+  city: { id: 'city', name: '墨家机关城', plats: [{ x0: -900, x1: -640, y: 78 }, { x0: -470, x1: -220, y: 190 }, { x0: 220, x1: 470, y: 190 }, { x0: 640, x1: 900, y: 78 }] },
+  sky: { id: 'sky', name: '星空浑天台', plats: [{ x0: -860, x1: -600, y: 190 }, { x0: -430, x1: -180, y: 78 }, { x0: 180, x1: 430, y: 78 }, { x0: 600, x1: 860, y: 190 }] },
+  studio: { id: 'studio', name: '文艺复兴工坊', plats: [{ x0: -700, x1: -440, y: 78 }, { x0: -130, x1: 130, y: 190 }, { x0: 440, x1: 700, y: 78 }] },
 };
-export const HALF = 820;
+export const HALF = 1160;
 /** The furthest apart two fighters can be. */
-export const SPAN = 660;
+export const SPAN = 900;

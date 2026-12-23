@@ -12,7 +12,7 @@ const MAX = 2400;
 export class Gl {
   g: WebGL2RenderingContext; cv: HTMLCanvasElement; w = 1; h = 1; draws = 0; quads = 0; lost = false;
   private vb: WebGLBuffer; private d = new Float32Array(MAX * 4 * 16); private n = 0; private tex: Tex | null = null; private add = false; private uv4!: WebGLUniformLocation; private uz!: WebGLUniformLocation;
-  private v = [1, 1, 0, 0]; private pr!: WebGLProgram; private vao!: WebGLVertexArrayObject; white!: Tex; private store: [HTMLCanvasElement | HTMLImageElement | ImageBitmap, Tex][] = []; private live: Tex[] = [];
+  v = [1, 1, 0, 0]; private pr!: WebGLProgram; private vao!: WebGLVertexArrayObject; white!: Tex; private store: [HTMLCanvasElement | HTMLImageElement | ImageBitmap, Tex][] = []; private live: Tex[] = [];
   constructor(cv: HTMLCanvasElement) {
     this.cv = cv;
     const g = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); if (!g) throw new Error('这个浏览器不支持 WebGL2'); this.g = g; this.vb = g.createBuffer()!; this.init();
