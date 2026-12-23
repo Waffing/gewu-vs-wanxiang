@@ -19,7 +19,8 @@ function act(a: Ai, keys: string, fwd: number, back: number, far = 1): number {
   if (!keys) return 0; const t = keys.split(' '); t.forEach((s, i) => { let b = 0; for (const c of s) b |= c === 'F' ? fwd : c === 'R' ? back : KEY[c] ?? 0; const n = +s.replace(/\D/g, ''); if (n) a.q.push([b, Math.round(n * far)]); else { a.q.push([b, 2]); a.q.push([0, i < t.length - 1 ? 4 : 1]); } });
   const q = a.q[0]; if (--q[1] <= 0) a.q.shift(); return q[0];
 }
-function pick(a: Ai, l: Pick[], lean?: Record<string, number[]>): string { const v = (p: Pick) => p[0] * (lean?.[p[1]]?.[a.lv] ?? 1); let n = 0; for (const p of l) n += v(p); let r = rnd(a) * n; for (const p of l) if ((r -= v(p)) < 0) return p[1]; return l[l.length - 1][1]; }
+/** lean is how a fighter likes to play at each level, vs what it changes against one particular opponent. */
+function pick(a: Ai, l: Pick[], lean?: Record<string, number[]>, vs?: Record<string, number[]>): string { const v = (p: Pick) => p[0] * (lean?.[p[1]]?.[a.lv] ?? 1) * (vs?.[p[1]]?.[a.lv] ?? 1); let n = 0; for (const p of l) n += v(p); let r = rnd(a) * n; for (const p of l) if ((r -= v(p)) < 0) return p[1]; return l[l.length - 1][1]; }
 
 /** What follows a blow of the combination set when a fighter has no plan of its own. */
 const NEXT: Record<string, Pick[]> = {
@@ -94,7 +95,7 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
   if (dx > 230 && dx < 600 && f.qi >= 150 && a.lv > 1 && rnd(a) < .05) return (rnd(a) < .6 ? B.D : B.U) | B.DASH;
   if (dx < 74 && o.st === 'guard') return press(pick(a, [[2, 'SJ'], [2, 'U'], [2, 'J'], [2, 'FK'], ...(dx < 52 ? [[4, 'FJ'], [3, 'FU']] as Pick[] : [])]));
   if (dx < 52 && Math.abs(dy) < 4 && !air0(o.y, o.plat) && o.inv <= 0 && rnd(a) < .12 + .05 * a.lv) return press(rnd(a) < .6 ? 'FJ' : 'FU');
-  let k = pick(a, dx < 78 ? T.near : dx < 250 ? T.mid : T.far, T.lean); if (k === 'SU' && T.save && f.deck.length < T.save && rnd(a) < .85) k = dx < 90 ? 'WU' : 'U'; if (k === 'SJ' && FIGHTERS[f.id].moves.sj.ctr) k = 'SJ J';
+  let k = pick(a, dx < 78 ? T.near : dx < 250 ? T.mid : T.far, T.lean, T.vs?.[o.id]); if (k === 'SU' && T.save && f.deck.length < T.save && rnd(a) < .85) k = dx < 90 ? 'WU' : 'U'; if (k === 'SJ' && FIGHTERS[f.id].moves.sj.ctr) k = 'SJ J';
   if (mine && k === T.trap![1]) return fwd; if (T.wall === k && w.pr.some((q) => q.o === i && PROJ[q.k].wall)) return fwd;
   if (/^[WS]?I$/.test(k) && f.qi < (k === 'SI' ? 300 : 200)) return fwd; if (k.includes('L') && f.sta < 42 && !free) { a.q.push([fwd, 10]); return fwd; } return press(k, dx > 480 ? 2 : 1);
 }
