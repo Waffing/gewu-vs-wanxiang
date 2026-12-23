@@ -1,5 +1,5 @@
 import { AIDS, FIGHTERS, HELP, MAPS, PROJ, HALF, SPAN } from '../data/fighters.ts';
-import { FEEL as Q, hold, still } from '../data/feel.ts';
+import { CHASE, FAR, FEEL as Q, IMPACT, hold, still } from '../data/feel.ts';
 import { B, BTN, type Fighter, type Hit, type Move, type Proj, type Rules, type Side, type State, type World } from './types.ts';
 
 /** Things that pass through somebody and strike again and again keep their pace, or they would strike less often. */
@@ -19,7 +19,7 @@ function fighter(i: 0 | 1, id: string, help: string, max = 1000, atk = 1, side: 
 }
 
 export function create(a: string, b: string, rules: Rules, help: [string, string] = [HELP[0], HELP[1]]): World {
-  const w: World = { t: 0, ph: 'intro', pt: 0, time: rules.time * 60, round: 1, f: [fighter(0, a, help[0]), fighter(1, b, help[1])], pr: [], nid: 1, frz: 0, slow: 0, by: -1, ev: [], rules, winner: -1, last: -1, map: rules.map ?? 'orchard', team: rules.team ? [{ ids: rules.team[0], at: 0 }, { ids: rules.team[1], at: 0 }] : null };
+  const w: World = { t: 0, ph: 'intro', pt: 0, time: rules.time * 60, round: 1, f: [fighter(0, a, help[0]), fighter(1, b, help[1])], pr: [], nid: 1, frz: 0, slow: 0, by: -1, imp: 0, impAt: -99, ev: [], rules, winner: -1, last: -1, map: rules.map ?? 'orchard', team: rules.team ? [{ ids: rules.team[0], at: 0 }, { ids: rules.team[1], at: 0 }] : null };
   startRound(w); return w;
 }
 
@@ -31,7 +31,7 @@ function startRound(w: World) {
     if (first && S) { if (S.now) n.hp = n.red = Math.min(max, S.now); n.qi = S.qi ?? n.qi; n.aq = S.aq ?? n.aq; }
     if (S?.ever) { n.tr = true; n.qi = Math.max(n.qi, 100); } Object.assign(f, n); if (w.rules.train) f.qi = 300; set(f, (first || (T && w.last !== i)) && !w.rules.train ? 'intro' : 'idle');
   });
-  w.pr = []; w.time = w.rules.time * 60; w.frz = 0; w.ph = 'intro'; w.pt = 0; w.ev.push({ k: 'round', v: w.round });
+  w.pr = []; w.time = w.rules.time * 60; w.frz = 0; w.imp = 0; w.ph = 'intro'; w.pt = 0; w.ev.push({ k: 'round', v: w.round });
 }
 
 function set(f: Fighter, st: State, an: string = st, keep = false) { f.st = st; f.t = 0; f.an = an; if (!keep) f.at = 0; }
@@ -238,10 +238,14 @@ function stepMove(w: World, f: Fighter) {
   for (const e of m.se ?? []) if (e[0] === t) w.ev.push({ k: 'se', s: e[1], x: f.x });
   if (w.ph === 'fight' && w.frz <= 0) {
     if (m.cat < 3) tryAid(w, f);
-    for (const [b, id, from, hit] of m.then ?? []) { const k = b === 'J' ? 0 : b === 'U' ? 3 : 4, n = def(f).moves[id]; if (t >= from && f.buf[k] > 0 && f.bdir[k] === 0 && (!hit || f.con === 1) && (!n.cost || f.qi >= n.cost)) { f.buf[k] = 0; return begin(w, f, id, !n.warp && !hit); } }
+    // The follow-up answers to the bare button, and to the same combination pressed a second time.
+    const on = (b: string, k: number) => f.buf[k] > 0 && (f.bdir[k] === 0 || m.key.endsWith((f.bdir[k] > 0 ? 'W+' : 'S+') + b));
+    for (const [b, id, from, hit] of m.then ?? []) { const k = b === 'J' ? 0 : b === 'U' ? 3 : 4, n = def(f).moves[id]; if (t >= from && on(b, k) && (!hit || f.con === 1) && (!n.cost || f.qi >= n.cost)) { f.buf[k] = 0; return begin(w, f, id, !n.warp && !hit); } }
     const c = m.cancel ?? 999;
     if (m.chain && t >= c && f.buf[0] > 0 && air(f) === !!m.air && f.bdir[0] === 0) { const id = wanted(w, f, -1, m.chain); if (id) return begin(w, f, id, true); }
-    const due = m.then?.some(([b, , from, hit]) => { const k = b === 'J' ? 0 : b === 'U' ? 3 : 4; return t < from && f.buf[k] > 0 && f.bdir[k] === 0 && (!hit || f.con === 1); });   // a written follow-up comes before the plain technique on the same button
+    const due = m.then?.some(([b, , from, hit]) => { const k = b === 'J' ? 0 : b === 'U' ? 3 : 4; return t < from && on(b, k) && (!hit || f.con === 1); });   // a written follow-up comes before the plain technique on the same button
+    // Once a shot has left the hand its owner may run in behind it.
+    if (!f.con && m.cat === 2 && !m.air && m.spawn && t >= m.spawn[m.spawn.length - 1][0] + CHASE && f.sta > 40 && tryDash(w, f)) return;
     if (f.con && t >= c) {
       const id = due ? '' : wanted(w, f, m.cat); if (id && id !== f.mv) return begin(w, f, id, true);
       if (f.buf[2] > 0 && f.bdir[2] !== 0 && tryPhase(w, f)) return; if (m.cat < 3 && tryDash(w, f)) return;
@@ -256,7 +260,7 @@ function stepMove(w: World, f: Fighter) {
 function carry(w: World, f: Fighter, o: Fighter, m: Move, t: number) {
   const G = m.grab!, H = m.hits ?? []; let i = 0; while (i < G.length - 2 && G[i + 1][0] <= t) i++; const [t0, x0, y0] = G[i], [t1, x1, y1] = G[i + 1], u = cl((t - t0) / Math.max(1, t1 - t0), 0, 1), k = u * u * (3 - 2 * u);
   o.x = cl(f.x + (x0 + (x1 - x0) * k) * f.face, -HALF + 12, HALF - 12); o.y = Math.max(0, f.y + y0 + (y1 - y0) * k); o.vx = o.vy = 0; o.plat = false; f.inv = Math.max(f.inv, 2); const an = o.y - f.y > 16 ? 'fly' : 'hurt'; if (o.an !== an) { o.an = an; o.at = 0; }
-  for (const h of H) if (h.t[0] === t) { const last = h === H[H.length - 1]; hurt(w, o, f, h, f.face, f.mv, o.x, o.y + 46, false); f.con = 1; f.hs = Math.max(f.hs, hold(h)); if (!last) { set(o, 'held', an); o.at = 4; } }
+  for (const h of H) if (h.t[0] === t) { const last = h === H[H.length - 1]; hurt(w, o, f, h, f.face, f.mv, o.x, o.y + 46, false); f.con = 1; f.hs = Math.max(f.hs, w.imp > 0 ? IMPACT.rest : hold(h)); if (!last) { set(o, 'held', an); o.at = 4; } }
 }
 
 function spawn(w: World, f: Fighter, k: string, dx: number, dy: number) {
@@ -288,7 +292,7 @@ function strikes(w: World) {
       if (f.t < h.t[0] || f.t > h.t[1] || o.inv > 0 || o.hp <= 0 || f.t - f.hits[i] < (h.every ?? 999)) return;
       const a = hitBox(f, h), b = box(o); if (!lap(a, b)) return; f.hits[i] = f.t;
       const x = cl((Math.max(a[0], b[0]) + Math.min(a[0] + a[2], b[0] + b[2])) / 2, o.x - 16, o.x + 16), y = cl((Math.max(a[1], b[1]) + Math.min(a[1] + a[3], b[1] + b[3])) / 2, o.y + 26, o.y + 70);
-      q.push(() => { const r = hurt(w, o, f, h, f.face, f.mv, x, y, false); f.con = r; if (r === 1) { f.hs = Math.max(f.hs, hold(h)); const T = def(f).trans; if (f.tr && T.shot && m.cat < 2 && f.trCd <= 0) { f.trCd = T.cd; spawn(w, f, T.shot, T.dx ?? 0, T.dy ?? 0); } } else f.hs = Math.max(f.hs, Math.min(7, hold(h))); });
+      q.push(() => { const r = hurt(w, o, f, h, f.face, f.mv, x, y, false); f.con = r; if (r === 1) { f.hs = Math.max(f.hs, w.imp > 0 ? IMPACT.rest : hold(h)); const T = def(f).trans; if (f.tr && T.shot && m.cat < 2 && f.trCd <= 0) { f.trCd = T.cd; spawn(w, f, T.shot, T.dx ?? 0, T.dy ?? 0); } } else f.hs = Math.max(f.hs, Math.min(7, hold(h))); });
     });
   }
   q.forEach((g) => g());
@@ -299,7 +303,7 @@ function hurt(w: World, o: Fighter, a: Fighter, h: Hit, dir: number, src: string
   const might = a.atk * (a.side.rage && a.hp < a.max * .3 ? 1 + a.side.rage : 1) * (o.side.def ?? 1), m = moveOf(o), m0 = proj ? null : moveOf(a), sup = (def(a).moves[src]?.cat === 3) || !!PROJ[src]?.sup, from = proj ? -dir : sgn(a.x - o.x);
   if ((o.st === 'guard' || o.st === 'guardhit') && o.face === from) {
     const lose = h.brk ? 62 : h.gd ?? h.dmg * .30; useSta(o, lose); o.hp = Math.max(1, o.hp - (sup ? Math.round(h.dmg * .12 * might) : 0)); o.red = Math.min(o.red, o.hp + 0); a.qi = gain(w, a, h.dmg * .09);
-    if (o.sta <= 0 || h.brk) { o.stun = 50; set(o, 'stun'); o.vx = dir * 3; o.hs = 14; w.ev.push({ k: 'break', x, y, i: o.i }); clearCombo(o); return 2; }
+    if (o.sta <= 0 || h.brk) { o.stun = 50; set(o, 'stun'); o.vx = dir * 3; o.hs = IMPACT.rest; w.imp = Math.max(w.imp, 26); w.impAt = w.t + w.imp; w.ev.push({ k: 'break', x, y, i: o.i }); clearCombo(o); return 2; }
     o.stun = cl(Math.round(h.stun * .55), 8, 16); o.vx = dir * cl(Math.abs(h.kb[0]) * 1.3 + 1.6, 2.6, 8); o.hs = Math.min(7, hold(h)); set(o, 'guardhit'); wall(w, o, a, proj, dir); w.ev.push({ k: 'guard', x: o.x + from * 18, y, f: from, i: o.i }); return 2;
   }
   if (m?.ctr && !sup && o.t >= m.ctr[0] && o.t <= m.ctr[1]) { const id = m.ctr[2]; o.inv = 20; o.hs = 0; a.hs = Math.max(a.hs, 16); w.ev.push({ k: 'counter', x, y, i: o.i }); o.face = sgn(a.x - o.x); begin(w, o, id, false); return 3; }
@@ -319,14 +323,20 @@ function hurt(w: World, o: Fighter, a: Fighter, h: Hit, dir: number, src: string
   const kd = o.cD >= cap || o.cN >= 34 || o.cT >= COMBO_TICKS, dec = Math.max(.5, 1 - .022 * o.cN) * (stale ? .7 : 1), up = air(o) || h.fly || o.hp <= 0 || kd;
   // Blows that lead into the next one of the same technique keep the victim within its reach; only the last throws far.
   const q0 = PROJ[src], more = proj ? !!q0 && h.lv !== 'B' && (!!q0.sup || !!h.every) : !!m0 && src !== 'burst' && ((!!h.every && h.t[1] >= a.t + h.every) || !!m0.hits?.some((q) => q !== h && q.t[0] > a.t) || (m0.cat === 3 && !!m0.spawn?.length)), push = more ? 1 : Q.push, lift = more ? (!proj && a.vy > 2 ? Q.rise : 1.04) : Q.lift;
-  o.hs = hold(h) + (tip ? 4 : 0); o.mv = ''; o.face = -dir as 1 | -1; if (!up && dir === 0) faceTo(o, a);
+  o.hs = hold(h) + (tip ? 4 : 0); const n = !more && !(m0?.grab && m0.hits![m0.hits!.length - 1] !== h) ? (h.lv === 'B' ? (sup ? IMPACT.sup : IMPACT.B) : h.lv === 'H' || tip ? IMPACT.H : m0 && m0.cat > 0 && !proj ? IMPACT.S : 0) : 0;
+  if (n) { const v = Math.round((n + (counter ? 3 : 0)) * (w.t - w.impAt < IMPACT.gap ? IMPACT.again : 1) * (proj ? .75 : 1)); w.imp = Math.max(w.imp, v); w.impAt = w.t + w.imp; o.hs = proj ? Math.max(IMPACT.rest, Math.round(hold(h) * .4)) : IMPACT.rest; w.ev.push({ k: 'imp', x, y, i: o.i, f: dir, v, s: h.lv, d: sup ? 1 : 0 }); }
+  o.mv = ''; o.face = -dir as 1 | -1; if (!up && dir === 0) faceTo(o, a);
   if (up) {
     let vy = h.kb[1] > 0 ? h.kb[1] * lift : h.kb[1]; if (vy >= 0 && air(o)) vy = Math.max(vy, more ? 3.2 : 4.2); if (vy > 0) vy *= Math.max(.62, 1 - .02 * o.cN) / def(o).weight; if (vy >= 0 && vy < 4 && !air(o)) vy = 5;
     // The last blow of a plain string sends its target flying.
     const end = !more && m0?.cat === 0 && !m0.air && h.kb[1] > 0 && h.kb[1] < 7; if (end) vy = Math.max(vy, 6.6 / def(o).weight);
-    o.vx = dir * (end ? Math.max(6.4, h.kb[0] * push) : h.kb[0] * push); o.vy = vy; o.plat = false; if (o.y <= 0) o.y = .01; o.float = h.float ?? 0; o.hard = !!h.hard || o.hp <= 0; o.techT = 0; set(o, 'fly'); o.stun = Math.round(h.stun * dec);
+    // The last blow of a technique that strikes forward sends its target across the stage.
+    const far = !more && !!m0 && m0.cat > 0 && (h.lv === 'H' || h.lv === 'B') && h.kb[0] >= 3 && h.kb[1] > 0 && h.kb[1] < 8 ? FAR : 1;
+    o.vx = dir * (end ? Math.max(6.4, h.kb[0] * push) : h.kb[0] * push * far); o.vy = vy; o.plat = false; if (o.y <= 0) o.y = .01; o.float = h.float ?? 0; o.hard = !!h.hard || o.hp <= 0; o.techT = 0; set(o, 'fly'); o.stun = Math.round(h.stun * dec);
     if (kd) { o.safe = true; o.inv = 90; o.hard = true; w.ev.push({ k: 'limit', x: o.x, y: o.y, i: o.i }); }
   } else { o.vx = dir * h.kb[0] * push; o.stun = Math.max(9, Math.round(h.stun * dec)); if (h.bind) { o.stun = Math.max(o.stun, 24); } set(o, 'hurt', o.cN % 2 ? 'hurt' : 'hurt2'); wall(w, o, a, proj, dir); }
+  // A technique that runs on while it strikes takes its victim along.
+  if (more && !proj && m0?.mot && Math.abs(a.vx) > 4 && sgn(a.vx) === dir && Math.abs(o.vx) < Math.abs(a.vx)) o.vx = a.vx * 1.02;
   w.ev.push({ k: 'hit', x, y, s: tip && h.lv !== 'B' ? 'H' : h.lv, v: d, f: dir, i: o.i, d: counter ? 1 : 0, r: hold(h) }); if (o.hp <= 0) w.ev.push({ k: 'last', x, y, i: o.i });
   return 1;
 }
@@ -415,11 +425,13 @@ function shots(w: World) {
 }
 
 function read(f: Fighter, now: number, slow: boolean) {
-  const edge = now & ~f.held; f.held = now; BTN.forEach((b, i) => { if (edge & b) { f.buf[i] = BUF; f.bdir[i] = now & B.U ? 1 : now & B.D ? -1 : 0; } else if (f.buf[i] > 0 && !slow) f.buf[i]--; });
+  // While a technique is still landing its blows, the next key waits for it instead of running out.
+  const mw = moveOf(f), wait = !!mw && f.con === 1 && mw.cancel !== undefined && f.t < mw.cancel && mw.cancel - f.t < 24;
+  const edge = now & ~f.held; f.held = now; BTN.forEach((b, i) => { if (edge & b) { f.buf[i] = BUF; f.bdir[i] = now & B.U ? 1 : now & B.D ? -1 : 0; } else if (f.buf[i] > 0 && !slow && !wait) f.buf[i]--; });
 }
 
 export function step(w: World, a: number, b: number) {
-  w.ev = []; w.t++; w.pt++; const inp = [a, b];
+  w.ev = []; w.t++; const inp = [a, b]; if (w.imp > 0) { w.imp--; for (const f of w.f) read(f, inp[f.i], true); return; } w.pt++;
   if (w.ph === 'intro') { const n = w.round === 1 && !w.rules.train ? 150 : w.team && !w.rules.train ? 100 : 70; if (w.pt === n - 66) w.ev.push({ k: 'ready' }); if (w.pt >= n) { w.ph = 'fight'; w.pt = 0; w.ev.push({ k: 'fight' }); for (const f of w.f) if (f.st === 'intro') set(f, 'idle'); } }
   for (const f of w.f) read(f, inp[f.i], f.hs > 0 || w.frz > 0);
   if (w.ph === 'intro') w.f.forEach((f) => { f.buf.fill(0); });

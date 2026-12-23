@@ -24,6 +24,21 @@ export class Sound {
       case 'hitE': N('highpass', 2800, 7200, .12, .46); T('sawtooth', 1700, 160, .09, .2); T('triangle', 280, 66, .13, .6); T('sawtooth', 2400, 300, .05, .14, { w: .05 }); break;
       case 'hitH': N('highpass', 4200, 1400, .05, .7); N('lowpass', 2300, 110, .26, 1); T('sine', 175, 36, .34, 1); T('triangle', 88, 40, .30, .6, { w: .02 }); T('square', 460, 90, .07, .16); N('lowpass', 420, 70, .40, .4, { w: .06 }); break;
       case 'hitB': N('highpass', 5200, 1100, .08, .8); N('lowpass', 1900, 60, .62, 1); T('sine', 150, 26, .70, 1); T('triangle', 74, 30, .60, .8, { w: .03 }); T('sawtooth', 260, 38, .2, .24); N('bandpass', 900, 180, .55, .5, { w: .08 }); break;
+      // The world stops: a drop into the deep that rings on through the silence, and after it the matter that broke.
+      case 'impS': T('sine', 130, 34, .34, .7); N('lowpass', 900, 70, .30, .5); break;
+      case 'impH': T('sine', 118, 24, .62, 1); T('triangle', 59, 24, .5, .6, { w: .02 }); N('lowpass', 1300, 46, .55, .8); N('bandpass', 2600, 300, .30, .3, { w: .05, q: .8 }); break;
+      case 'impB': T('sine', 104, 20, 1.05, 1); T('triangle', 52, 20, .9, .8, { w: .03 }); N('lowpass', 1600, 38, .95, 1); N('bandpass', 3400, 160, .62, .42, { w: .05, q: .7 }); T('sine', 62, 24, .7, .6, { w: .2 }); break;
+      case 'mat0': for (const [w, f] of [[0, 2600], [.05, 1900], [.09, 3100], [.16, 1500], [.24, 2300]]) { T('sawtooth', f, f * .3, .045, .15, { w }); N('highpass', 4200, 7600, .04, .3, { w }); } break;
+      case 'mat1': for (const [w, f] of [[.01, 2093], [.05, 2637], [.09, 3136], [.13, 3951], [.18, 4699]]) T('triangle', f, f * .985, .42, .13, { w }); N('highpass', 5200, 8200, .16, .26); break;
+      case 'mat2': for (const [w, f] of [[0, 880], [.06, 1319], [.12, 1760], [.2, 2637]]) T('sine', f, f, .62, .16, { w }); break;
+      case 'mat3': for (const [f, v, d] of [[131, .42, 1.3], [208, .3, 1.1], [349, .22, .9], [563, .16, .7], [932, .1, .5]]) T('triangle', f, f * .985, d, v); break;
+      case 'mat4': for (const [w, f] of [[.02, 520], [.1, 380], [.17, 460], [.28, 300]]) { N('bandpass', f, f * .5, .08, .7, { w, q: 2 }); T('triangle', f * .5, 60, .06, .24, { w }); } N('lowpass', 500, 90, .5, .5); break;
+      case 'mat5': for (const [w, f] of [[.01, 420], [.08, 310], [.15, 360], [.25, 250]]) { T('triangle', f, f * .62, .07, .42, { w }); T('square', f * 2.3, f * 1.6, .02, .1, { w }); } break;
+      case 'mat6': N('bandpass', 900, 3600, .10, .5, { a: .02, q: 1 }); N('lowpass', 1500, 180, .34, .6, { w: .07 }); T('sine', 190, 70, .22, .3, { w: .07 }); break;
+      case 'mat7': N('bandpass', 420, 1900, .22, .7, { a: .03, q: .9 }); N('bandpass', 1900, 500, .42, .46, { w: .16, q: .8 }); for (const w of [.2, .29, .36]) T('sine', 420 + w * 900, 900 + w * 900, .05, .14, { w }); break;
+      case 'mat8': for (const w of [.02, .09, .16, .23, .3]) { T('square', 1400, 900, .018, .13, { w }); N('bandpass', 2400, 1600, .03, .34, { w, q: 2 }); } T('triangle', 220, 110, .16, .2, { w: .36 }); break;
+      case 'mat9': for (const [w, f] of [[.02, 380], [.08, 560], [.13, 470], [.19, 720], [.26, 900]]) T('sine', f, f * 1.9, .07, .24, { w }); N('highpass', 3400, 6800, .4, .16, { w: .04 }); break;
+      case 'mat10': for (const f of [1047, 1568, 2093]) T('sine', f, f * 1.01, .75, .12, { a: .05 }); N('highpass', 6400, 9000, .4, .12, { a: .08 }); break;
       case 'guard': T('square', 1250, 900, .05, .11); T('triangle', 640, 520, .10, .26); N('bandpass', 2600, 1700, .06, .24, { q: 3 }); break;
       case 'break': T('square', 980, 160, .30, .18); N('highpass', 1600, 5600, .30, .42); T('triangle', 1960, 1200, .26, .22, { w: .03 }); T('triangle', 1480, 880, .28, .18, { w: .07 }); break;
       case 'dash': N('bandpass', 600, 3600, .15, .8, { a: .012 }); T('sine', 150, 60, .10, .3); break;
@@ -81,8 +96,10 @@ export class Sound {
       case 'win': [587, 740, 880, 1175, 880, 1175].forEach((f, i) => T('square', f, f, .26, .15, { w: i * .11 })); break;
     }
   }
-  event(e: Ev) {
+  /** m: what the striker's blows are made of. */
+  event(e: Ev, m0 = -1) {
     const m: Record<string, string> = { guard: 'guard', break: 'break', armor: 'guard', dash: 'dash', jump: 'jump', jump2: 'jump', land: 'land', floor: 'floor', slam: 'quake', wallhit: 'floor', phase: 'phase', vanish: 'phase', burst: 'burst', tech: 'tech', deny: 'deny', super: 'super', trans: 'trans', untrans: 'phase', ready: 'ready', fight: 'fight', ko: 'ko', rock: 'floor', rise: 'wood', block: 'wood', tip: 'tip', counter: 'thunder', refl: 'refl', grab: 'grab', warp: 'warp', cast: 'cast', echo: 'glass', sweep: 'wipe', aid: 'call', aidEnd: 'leave' };
+    if (e.k === 'imp') { this.play(e.s === 'B' ? 'impB' : e.s === 'H' ? 'impH' : 'impS'); if (m0 >= 0 && e.s !== 'S') this.play('mat' + m0); if (this.c) { const g = this.mg.gain, t = this.c.currentTime, v = this.mus * .34 * this.duck; g.cancelScheduledValues(t); g.setValueAtTime(v * .25, t); g.linearRampToValueAtTime(v, t + (e.v ?? 12) / 60 + .3); } return; }
     if (e.k === 'hit') this.play('hit' + e.s); else if (e.k === 'se') this.play(e.s!); else if (e.k === 'boom') this.play(e.s === 'stoneB' ? 'quake' : e.s === 'toadB' ? 'croak' : e.s === 'skyF' ? 'thunder' : e.s === 'engineB' ? 'floor' : /^(jarB|naB|flaskB)$/.test(e.s ?? '') ? 'shatter' : 'blast');
     else if (e.k === 'card') this.play(e.s === 'el' ? 'deal' + ((e.v ?? 0) + 1) : 'punch'); else if (e.k === 'run') this.play('gear'); else if (e.k === 'mark') { if (e.x !== undefined) this.play('star' + Math.min(4, e.v ?? 1)); else if (!e.v) this.play('star0'); } else if (m[e.k]) { this.play(m[e.k]); if (e.k === 'super' && (e.v ?? 0) >= 300) this.play('domain'); }
   }

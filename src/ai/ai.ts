@@ -1,9 +1,10 @@
+import { CHASE } from '../data/feel.ts';
 import { FIGHTERS, PROJ } from '../data/fighters.ts';
 import { B, type Pick, type World } from '../sim/types.ts';
 import { AID_MAX, moveOf } from '../sim/world.ts';
 
 /** Computer opponent. It only produces button presses, so it plays by the same rules as a person. */
-export interface Ai { lv: number; seed: number; q: [number, number][]; seen: number; wait: number; guard: number; hold: number; mood: number; last: number }
+export interface Ai { lv: number; seed: number; q: [number, number][]; seen: number; wait: number; guard: number; hold: number; mood: number; last: number; out: number }
 export const LEVELS = ['入门', '普通', '困难', '大师'];
 const P = [
   { react: 24, guard: .16, combo: .46, wait: 26, super: .5, burst: .0, tech: .12, anti: .15, move: .72 },
@@ -11,7 +12,7 @@ const P = [
   { react: 10, guard: .6, combo: .92, wait: 8, super: .92, burst: .55, tech: .7, anti: .7, move: .97 },
   { react: 6, guard: .84, combo: .97, wait: 5, super: .95, burst: .9, tech: .92, anti: .9, move: 1 },
 ];
-export const makeAi = (lv: number, seed: number): Ai => ({ lv, seed: seed >>> 0 || 7, q: [], seen: -1, wait: 10, guard: 0, hold: 0, mood: 0, last: 0 });
+export const makeAi = (lv: number, seed: number): Ai => ({ lv, seed: seed >>> 0 || 7, q: [], seen: -1, wait: 10, guard: 0, hold: 0, mood: 0, last: 0, out: 0 });
 const rnd = (a: Ai) => { a.seed = (Math.imul(a.seed, 1664525) + 1013904223) >>> 0; return a.seed / 4294967296; };
 const KEY: Record<string, number> = { W: B.U, S: B.D, J: B.J, K: B.K, L: B.DASH, U: B.SK, I: B.SP, O: B.AS };
 /** Queues the written keys and returns what to press right now. far stretches the walking parts. */
@@ -30,7 +31,9 @@ const NEXT: Record<string, Pick[]> = {
 const air0 = (y: number, plat?: boolean) => y > 0 && !plat;
 const OWN = new Set(['aj', 'aj2']), plain = (m: string) => (/^T[a-z]/.test(m) ? m.slice(1) : m), SUPER: Record<string, string> = { sj2: 'I', sj3: 'I', u2: 'I', su2: 'I', gj: 'I', wj2: 'I', aj2: 'I', aj3: 'I', awu: 'I' };
 
-export function think(a: Ai, w: World, i: 0 | 1): number {
+/** While a heavy blow stops the world nobody gets time to think: the keys stay as they were. */
+export const think = (a: Ai, w: World, i: 0 | 1): number => (w.imp > 0 ? a.out : (a.out = decide(a, w, i)));
+function decide(a: Ai, w: World, i: 0 | 1): number {
   if (w.ph !== 'fight') { a.q = []; return 0; }
   if (a.q.length) { const q = a.q[0]; if (--q[1] <= 0) a.q.shift(); return q[0]; }
   const p = P[a.lv], f = w.f[i], o = w.f[1 - i], fwd = o.x >= f.x ? B.R : B.L, back = fwd === B.R ? B.L : B.R, dx = Math.abs(o.x - f.x), dy = o.y - f.y, T = FIGHTERS[f.id].ai, free = f.tr && FIGHTERS[f.id].trans.kind === 'free';
@@ -51,6 +54,8 @@ export function think(a: Ai, w: World, i: 0 | 1): number {
   if (m) {
     // A guard stance nobody struck turns into its attack; a clean hit goes on to the follow-up written for it.
     const L = m.then, plan = ((Math.imul(f.mid, 40503) >>> 4) + a.lv * 13) % 100; if (L) { if (m.ctr && !f.con) return f.t >= 13 && dx < 190 && rnd(a) < .2 * p.move && o.inv <= 0 && !(m.ctr && moveOf(o) && o.t < 14) ? B.J : 0; const n = L[plan % L.length]; if (plan < p.combo * 72 && !(kite && f.mv === 'su' && plan & 3) && (f.con === 1 || (!n[3] && f.con === 0 && m.spawn && dx < 260)) && f.t < n[2] + 10 && FIGHTERS[f.id].moves[n[1]]) { if (f.t < n[2] - 1) return 0; return n[0] === 'J' ? B.J : n[0] === 'U' ? B.SK : B.SP; } }
+    // Run in behind a shot that is already on its way.
+    if (!f.con && ground && !kite && m.cat === 2 && !m.trade && m.spawn && plan < p.combo * 30 && dx > 120 && dx < 330 && f.sta > 62 && o.inv <= 0 && f.t >= m.spawn[m.spawn.length - 1][0] + CHASE) return B.DASH | fwd;
     if (!f.con || f.t < (m.cancel ?? 99) - 2 || rnd(a) > .7) return 0; const go = rnd(a) < p.combo - (a.lv === 3 && !heavy ? .1 : 0); if (!go) { a.q.push([0, 14]); return 0; }
     const hit = f.con === 1, room = (o.cSup ? 500 : 350) - o.cD, id = plain(f.mv), key = T.sup[id] ?? SUPER[id], sup = !!key && f.qi >= 100 && hit && room > 60 && rnd(a) < p.super * (f.qi < 300 && saving ? .08 : 1);
     if (!hit) { if (m.chain && rnd(a) < .55) return B.J; if (m.cat < 2 && rnd(a) < .3) return B.SK; a.q.push([B.D, 14]); return 0; }

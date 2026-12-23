@@ -12,3 +12,10 @@ export const FEEL = {
 export const hold = (h: Hit): number => (h.every !== undefined && h.every <= 8 ? h.hs + 1 : h.lv === 'B' ? Math.round(h.hs * 1.55) : h.lv === 'H' ? Math.round(h.hs * 1.8) : Math.round(h.hs * 1.55));
 /** Time stops when a special begins. The fighter winds up slowly inside that stillness: [ticks of stillness, one tick of movement in so many]. */
 export const still = (n: number): [number, number] => { const k = n < 20 ? Math.max(3, Math.round(38 / n)) : 2; return [n * k, k]; };
+/** Ticks after a shot has left the hand before its owner may run in behind it. */
+export const CHASE = 6;
+/** How much farther a finishing blow that strikes forward throws. */
+export const FAR = 1.45;
+/** The last heavy blow of a technique stops the whole world, shots included, while its picture goes on. Keys pressed meanwhile wait.
+ *  Blows soon after one another stop it for less, so a long combination keeps its rhythm. */
+export const IMPACT = { S: 10, H: 15, B: 23, sup: 30, again: .58, gap: 40, /** what is left of the stop for the two fighters alone */ rest: 2 };

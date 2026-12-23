@@ -6,7 +6,7 @@ import type { Model } from './model.ts';
 import { Raster, trail } from './raster.ts';
 import { BASE, CH, NC, Soft, joints, put, type Part, type Pose } from './rig.ts';
 
-const { sin, cos, min, max, abs, PI, floor } = Math, cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v), ANG = [CH.w, CH.twist, CH.rot], wrap = (d: number) => d - 360 * Math.round(d / 360);
+const { sin, cos, min, max, abs, PI, floor } = Math, cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v), ANG = [CH.w, CH.twist, CH.rot, CH.yaw, CH.wz], wrap = (d: number) => d - 360 * Math.round(d / 360);
 const EASE: Record<string, (t: number) => number> = { l: (t) => t, o: (t) => 1 - (1 - t) ** 3, i: (t) => t * t * t, o2: (t) => 1 - (1 - t) ** 2, s: (t) => (t < 1 ? 0 : 1), b: (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2 }, V0: Record<string, number> = { l: 1, o: 3, i: 0, o2: 2, s: 0, b: 4 }, V1: Record<string, number> = { l: 1, o: 0, i: 3, o2: 0, s: 0, b: 0 };
 /** Key poses joined by curves that carry their speed through a key instead of stopping at it. */
 class Clip {
@@ -47,21 +47,11 @@ export class Actor {
   teleport() { this.first = true; }
 
   private aux: Pose = new Float64Array(NC); private leg: Pose = new Float64Array(NC);
-  /** A combination move strings together stretches of other clips, faded over their seams. In the air the legs hang free whatever clip is borrowed. */
-  private medley(m: Move, t: number, o: Pose): string {
-    const S = this.set, L = m.clip!; let i = 0; while (i < L.length - 1 && t >= L[i][4]) i++;
-    const at = (j: number, q: Pose, u: number) => { const [n, a, b, t0, t1] = L[j], c = S[n] ?? S.idle; return c.at(a + (b - a) * cl((u - t0) / max(1, t1 - t0), 0, 1.0001), q); }; const f = at(i, o, t), W = min(5, (L[i][4] - L[i][3]) * .5);
-    if (i > 0 && t < L[i][3] + W && (L[i - 1][0] !== L[i][0] || abs(L[i - 1][2] - L[i][1]) > 1)) { at(i - 1, this.aux, t); const u = (t - L[i][3]) / W, k = u * u * (3 - 2 * u); for (let c = 0; c < NC; c++) o[c] = this.aux[c] + (o[c] - this.aux[c]) * k; for (const c of ANG) o[c] = this.aux[c] + wrap(o[c] - this.aux[c]) * k; }
-    if (m.air && !FIGHTERS[this.id].moves[L[i][0]]?.air && S.fall) { S.fall.at(9, this.leg); const k = min(1, t / 5); for (const c of [CH.hy, CH.nf, CH.nf + 1, CH.ff, CH.ff + 1, CH.np, CH.fp]) o[c] += (this.leg[c] - o[c]) * k; }
-    for (const [a, b, d] of m.rot ?? []) if (t > a && t < b) { const u = (t - a) / (b - a), g = sin(PI * u); o[CH.rot] += d * u * u * (3 - 2 * u); for (const [c, v] of [[CH.nf, 11], [CH.nf + 1, 20], [CH.ff, 1], [CH.ff + 1, 18]]) if (m.air) o[c] += (v - o[c]) * g * .7; }
-    o[CH.vx] *= .6; o[CH.vy] *= .6; return f;
-  }
-  private combo(b: Body): Move | null { if (b.st !== 'move') return null; const m = FIGHTERS[this.id]?.moves[b.an]; return m?.clip ? m : null; }
   /** Is the weapon cutting now? */
-  private cutting(b: Body) { const m = this.combo(b), hit = (n: string, t: number) => !!this.set[n]?.tr.some(([p, q]) => t > p && t <= q + 1); if (!m) return hit(b.an, b.at); for (const [n, x, y, t0, t1] of m.clip!) if (b.at >= t0 && b.at < t1) return hit(n, x + (y - x) * (b.at - t0) / max(1, t1 - t0)) || !!m.rot && !!m.hits?.some((h) => b.at >= h.t[0] - 2 && b.at <= h.t[1] + 2); return false; }
+  private cutting(b: Body) { return !!this.set[b.an]?.tr.some(([p, q]) => b.at > p && b.at <= q + 1); }
 
   private target(b: Body, o: Pose): string {
-    const mm = this.combo(b); if (mm) return this.medley(mm, b.at + (this.stuck > 0 ? 1 - 1 / (1 + this.stuck * .16) : 0), o); const S = this.set, t = b.at + (this.stuck > 0 ? 1 - 1 / (1 + this.stuck * .16) : 0);
+    const S = this.set, t = b.at + (this.stuck > 0 ? 1 - 1 / (1 + this.stuck * .16) : 0);
     if (b.st === 'run' && S.run) {
       const f = S.run.at(this.phase * S.run.n, o), c = 2 * PI * this.phase, u = this.phase, v = (u + .5) % 1, base = S.idle.p[0][CH.hy]; for (const [k, q, i] of [[CH.nf, u, CH.np], [CH.ff, v, CH.fp]]) { o[k] = curve(FT, FX, q); o[k + 1] = max(0, curve(FT, FY, q)); o[i] = curve(FT, FP, q); }
       o[CH.hy] = base - 1.5 + 2.8 * cos(2 * c - .84 * 2 * PI); o[CH.twist] = 15 * cos(c); o[CH.lean] += 2 * sin(2 * c); o[CH.w] += 5 * sin(2 * c + 1); o[CH.nh + 1] += 1.4 * cos(2 * c - 1); o[CH.vx] = o[CH.vy] = 0; return f;
@@ -88,7 +78,7 @@ export class Actor {
     if (--this.blink < -4) this.blink = 110 + floor(Math.random() * 190); this.px = b.x; this.py = b.y; if (grounded && !this.ground && b.st !== 'fly' && b.st !== 'bounce') this.push('squash', cl(2.2 - dy * .28, 2.4, 5)); this.ground = grounded; this.first = false;
   }
   private join(b: Body, key: string) {
-    const G = this.goal, C = this.cur, O = this.old; let T = BLEND[b.st] ?? 6; if (b.st === 'move') T = min(8, max(3, (this.combo(b)?.hits?.[0]?.t[0] ?? this.set[b.an]?.tr[0]?.[0] ?? 7) - 1)); if (this.first) { this.t = 99; C.set(G); return; }
+    const G = this.goal, C = this.cur, O = this.old; let T = BLEND[b.st] ?? 6; if (b.st === 'move') T = min(8, max(3, (this.set[b.an]?.tr[0]?.[0] ?? 7) - 1)); if (this.first) { this.t = 99; C.set(G); return; }
     for (let c = 0; c < NC; c++) { this.x0[c] = C[c] - G[c]; this.v0[c] = cl(C[c] - O[c], -14, 14) * (b.st === 'hurt' || b.st === 'fly' ? .2 : .7); } for (const c of ANG) { this.x0[c] = wrap(this.x0[c]); this.v0[c] = cl(wrap(C[c] - O[c]), -40, 40) * .5; } this.t = 0; this.T = T; this.step2 = (b.y <= 0 || b.plat) && key !== 'run' ? 1 : 0;
   }
   private mirror(p: Pose) { for (const i of [CH.ox, CH.hx, CH.lean, CH.head, CH.rot, CH.nh, CH.fh, CH.nf, CH.ff, CH.vx, CH.sp]) p[i] = -p[i]; p[CH.w] = 180 - p[CH.w]; p[CH.yaw] = 96; p[CH.twist] = -p[CH.twist]; for (const i of [CH.nk, CH.fk]) p[i] = -p[i] * .2; }

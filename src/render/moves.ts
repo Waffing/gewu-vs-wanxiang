@@ -2,6 +2,7 @@
 import { FIGHTERS } from '../data/fighters.ts';
 import type { Fighter } from '../sim/types.ts';
 import { BLUE, type Big, DUST, GOLD, PALE, tones } from './big.ts';
+import { PROP, type Prop } from './props.ts';
 import type { Scene } from './scene.ts';
 
 export type Pair = [number[], number[]];
@@ -11,6 +12,8 @@ export const THUNDER: Pair = [[.88, .36, .05], [1, .92, .5]], LIGHT: Pair = [[.3
 const col = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 /** The matter each fighter works with. */
 export const MATTER: Record<string, Pair> = { newton: tones(col(FIGHTERS.newton.color)), anning: SAND, faraday: BLUE, mozi: WOOD, galileo: STAR, zhangheng: BRASS, davinci: SEPIA, archimedes: WATER, franklin: THUNDER, alhazen: LIGHT, lovelace: LEAF, mendeleev: WATER };
+/** Deep and full tones of the same matter for the moment a blow lands: a dark one for the rim, a saturated one for the body. */
+export const HUE: Record<string, Pair> = { newton: [[.2, .1, .62], [.6, .42, 1]], anning: [[.44, .18, .06], [.97, .6, .24]], faraday: [[.02, .22, .8], [.26, .84, 1]], mozi: [[.42, .14, .04], [1, .58, .2]], galileo: [[.34, .1, .66], [1, .78, .34]], zhangheng: [[.5, .22, .01], [1, .76, .2]], davinci: [[.34, .1, .05], [.96, .54, .22]], archimedes: [[.01, .22, .58], [.22, .76, 1]], franklin: [[.78, .27, .01], [1, .87, .24]], alhazen: [[.14, .18, .64], [1, .84, .4]], lovelace: [[.03, .33, .19], [.45, .95, .42]], mendeleev: ELEM[1] };
 /** The colour of electricity: cyan out of coils and magnets, gold out of the clouds. */
 export const spark = (id: string): Pair => (id === 'franklin' ? THUNDER : BLUE);
 export interface At { s: Scene; f: Fighter; x: number; y: number; d: 1 | -1; k: number; c: Pair }
@@ -21,7 +24,15 @@ const ray = (a: At, kind: 'beam' | 'spectrum' | 'bolt', len: number, h: number, 
 const span = (k: number, a: number, b: number, c: number) => (k < .6 ? a : k < 1.6 ? b : c);
 const now = (a: At) => a.s.el[a.f.i] ?? 0, blast = (a: At, e: number) => { const c = ELEM[e]; a.s.big.add('boom', a.x, a.y, 90 * a.k, 82 * a.k, 34, c); a.s.big.add('ring', a.x, a.y, 126 * a.k, 100 * a.k, 22, c); a.s.big.add('burst', a.x, a.y, 74 * a.k, 74 * a.k, 18, c); quake(a.s, 5 + 6 * a.k); };
 
+/** A set piece: half its size at 100 percent, and whether it stands on its foot or hangs from above. Behind the fighters, so that nothing hides a blow. */
+const thing = (k: Prop, w: number, h: number, d: number, o: { c?: (a: At) => Pair; v?: number } = {}): Draw => (a) => { const q = up(a.k), H1 = h * a.k; a.s.big.add('prop', a.x, a.y + H1 - 3, a.d * w * a.k, H1, d + (a.k > 1.3 ? 16 : 0), o.c?.(a) ?? HUE[a.f.id] ?? a.c, { m: PROP[k], back: true, hold: a.f, seed: .37 }); quake(a.s, (o.v ?? 4) * q); };
+/** Mendeleev's glass holds whatever element is in hand. */
+const inHand = (a: At): Pair => ELEM[now(a)] ?? WATER, soft = (id: string) => (): Pair => MATTER[id];
+
 export const BIGFX: Record<string, Draw> = {
+  Prism: thing('prism', 114, 74, 42, { c: soft('newton') }), Apple: thing('apple', 66, 62, 34), Saturn: thing('saturn', 108, 70, 42, { c: soft('galileo') }), Ammonite: thing('ammonite', 76, 72, 40, { c: soft('anning'), v: 7 }), Jaws: thing('jaws', 112, 74, 36, { c: soft('anning'), v: 7 }), Magnet: thing('magnet', 100, 70, 38, { c: () => BLUE }),
+  Gate: thing('gate', 78, 74, 44, { c: soft('mozi'), v: 9 }), Cog: thing('cog', 98, 72, 42, { c: (a) => (a.f.id === 'mozi' ? WOOD : BRASS), v: 5 }), Armil: thing('armil', 78, 76, 44, { c: () => BRASS }), Wing: thing('wing', 108, 82, 32, { c: () => SEPIA }), Claw: thing('claw', 74, 80, 42, { c: () => [[.2, .27, .36], [.66, .76, .86]], v: 7 }),
+  Cloud: thing('cloud', 118, 74, 44, { c: () => THUNDER, v: 6 }), Key: thing('key', 112, 62, 38, { c: () => THUNDER }), Moon: thing('moon', 78, 76, 40, { c: soft('alhazen') }), Press: thing('press', 84, 78, 46, { c: () => [[.16, .36, .27], [.6, .84, .55]], v: 8 }), Flask: thing('flask', 78, 78, 42, { c: inHand, v: 5 }),
   shield(a) { a.s.big.add('sigil', a.x + a.d * 8, a.y, 62 * a.k, 62 * a.k, 30, a.c, { ...on(a), hold: a.f }); a.s.big.add('ring', a.x, a.y, 74 * a.k, 74 * a.k, 18, a.c, on(a)); },
   force(a) { a.s.big.add('power', a.x, a.y, 118 * a.k, 100 * a.k, 28, a.c); a.s.big.add('ring', a.x, a.y, 150 * a.k, 122 * a.k, 24, a.c); quake(a.s, 9); },
   boom(a) { if (a.f.id === 'franklin') { for (const t of [0, -5]) a.s.big.add('burst', a.x, a.y, 104 * a.k, 98 * a.k, 26, PLASMA, { t }); a.s.big.add('ring', a.x, a.y, 124 * a.k, 98 * a.k, 22, PLASMA); return quake(a.s, 6 + 6 * a.k); } a.s.big.add('boom', a.x, a.y, 92 * a.k, 86 * a.k, 36, a.c); a.s.big.add('ring', a.x, a.y, 124 * a.k, 98 * a.k, 22, a.c); quake(a.s, 6 + 6 * a.k); },
@@ -42,7 +53,7 @@ export const BIGFX: Record<string, Draw> = {
   wave(a) { const h = 30 * up(a.k); a.s.big.add('wave', a.x, a.y + h * .8, 165 * a.k, h, 32, DUST); a.s.add('dustB', a.x, a.y, 3, 1, { s: 1.3 }); quake(a.s, 9); },
   fan(a) { a.s.big.add('fan', a.x + a.d * 100 * a.k, a.y, a.d * 100 * a.k, 80 * a.k, 34, a.c, { hold: a.f }); },
   fallTrail(a) { a.s.big.add('beam', a.x, a.y + 62, 96, 20, 24, a.c, { follow: a.f, ox: 0, oy: a.y - a.f.y + 62, r: H, back: true }); a.s.big.add('ring', a.x, a.y, 58, 20, 16, a.c); },
-  sigil(a) { a.s.big.add('sigil', a.x, a.y + 4, 118 * a.k, 118 * a.k * .3, 48, a.c, { back: true, hold: a.f }); }, sigilV(a) { a.s.big.add('sigil', a.x, a.y, 88 * a.k, 88 * a.k, 40, a.c, { hold: a.f, back: a.k > 1.4, seed: .3 }); }, square(a) { a.s.big.add('sigil', a.x, a.y, 74 * a.k, 74 * a.k, 40, [a.c[0], [1, .9, .7]], { hold: a.f, seed: .1, r: .78, back: a.k > 1.4 }); },
+  sigil(a) { a.s.big.add('sigil', a.x, a.y + 4, 118 * a.k, 118 * a.k * .3, 48, HUE[a.f.id] ?? a.c, { back: true, hold: a.f }); }, sigilV(a) { a.s.big.add('sigil', a.x, a.y, 88 * a.k, 88 * a.k, 40, HUE[a.f.id] ?? a.c, { hold: a.f, back: a.k > 1.4, seed: .3 }); }, square(a) { a.s.big.add('sigil', a.x, a.y, 74 * a.k, 74 * a.k, 40, [a.c[0], [1, .9, .7]], { hold: a.f, seed: .1, r: .78, back: a.k > 1.4 }); },
   rain(a) { a.s.big.add('rain', a.x, a.y + 130, 105 * a.k, 132, 42, a.c, { back: true }); }, orb(a) { a.s.big.add('orb', a.x, a.y, 92 * a.k, 92 * a.k, 44, GOLD, { back: true }); a.s.big.add('flare', a.x, a.y, 150 * a.k, 150 * a.k, 40, GOLD, { back: true }); },
   ball(a) { a.s.big.add('orb', a.x, a.y, 96 * a.k, 82 * a.k, 28, BLUE, { a: .42, back: true }); a.s.big.add('sigil', a.x, a.y, 78 * a.k, 68 * a.k, 28, BLUE); for (let i = 0; i < 8; i++) a.s.big.add('bolt', a.x, a.y, 92 * a.k, 40 * up(a.k), 13, BLUE, { r: i * .82, t: -i * 2.6 }); quake(a.s, 10); },
   pillarX(a) { a.s.big.add('pillar', a.x, a.y + 150, 52 * a.k, 152, 32, STAR); a.s.big.add('rain', a.x, a.y + 150, 46 * a.k, 150, 34, STAR); a.s.big.add('flare', a.x, a.y + 30, 80 * a.k, 80 * a.k, 26, STAR); }, pillarW(a) { const h = 110 * up(a.k) * 1.2; a.s.big.add('pillar', a.x, a.y + h, 52 * a.k, h, 34, WATER); a.s.big.add('crown', a.x, a.y + 34, 66 * a.k, 36, 30, WATER); },
