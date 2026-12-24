@@ -31,13 +31,14 @@ export class Gl {
     const g = this.g, t = g.createTexture()!; g.bindTexture(g.TEXTURE_2D, t); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, src);
     for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); this.tex = null; return t;
   }
-  texture(src: HTMLCanvasElement | HTMLImageElement): Tex { const t = { t: this.up(src), w: src.width, h: src.height }; this.store.push([src, t]); return t; }
+  /** Loading a texture unbinds the current one, so what is waiting has to be drawn first. */
+  texture(src: HTMLCanvasElement | HTMLImageElement): Tex { this.flush(); const t = { t: this.up(src), w: src.width, h: src.height }; this.store.push([src, t]); return t; }
   private blank(w: number, h: number) { const g = this.g, t = g.createTexture()!; g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, w, h); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); this.tex = null; return t; }
   /** A picture that is redrawn while the game runs. */
-  canvas(w: number, h: number): Tex { const t = { t: this.blank(w, h), w, h }; this.live.push(t); return t; }
+  canvas(w: number, h: number): Tex { this.flush(); const t = { t: this.blank(w, h), w, h }; this.live.push(t); return t; }
   /** Copies the rectangle x0..x1, y0..y1 of a pixel buffer of width bw to (x0+dx, y0+dy). Alpha is 0 or 255 only. */
   put(t: Tex, px: Uint8Array, bw: number, x0: number, y0: number, x1: number, y1: number, dx = 0, dy = 0) { if (x1 <= x0 || y1 <= y0) return; if (this.tex === t) this.flush(); const g = this.g; g.bindTexture(g.TEXTURE_2D, t.t); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ROW_LENGTH, bw); g.texSubImage2D(g.TEXTURE_2D, 0, x0 + dx, y0 + dy, x1 - x0, y1 - y0, g.RGBA, g.UNSIGNED_BYTE, px, (y0 * bw + x0) * 4); g.pixelStorei(g.UNPACK_ROW_LENGTH, 0); }
-  drop(t: Tex) { this.g.deleteTexture(t.t); this.live = this.live.filter((q) => q !== t); this.store = this.store.filter((q) => q[1] !== t); if (this.tex === t) this.tex = null; }
+  drop(t: Tex) { if (this.tex === t) this.flush(); this.g.deleteTexture(t.t); this.live = this.live.filter((q) => q !== t); this.store = this.store.filter((q) => q[1] !== t); if (this.tex === t) this.tex = null; }
   /** Somebody else has bound a texture of their own. */
   forget() { this.tex = null; }
   begin(w: number, h: number) { const g = this.g; if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } this.w = w; this.h = h; g.viewport(0, 0, w, h); g.clearColor(.08, .07, .13, 1); g.clear(g.COLOR_BUFFER_BIT); this.draws = this.quads = 0; }

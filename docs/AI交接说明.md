@@ -40,7 +40,8 @@
 
 - 只用去世满 100 年的历史人物。
 - 不用爱因斯坦、居里夫人、霍金、特斯拉、图灵，也不用近现代中国科学家。
-- 造型是原创的动漫化演绎，不照着任何画像或照片画。
+- 造型是原创的热血少年漫像素风。可以参考去世满 100 年的人在公有领域里的历史画像，取发型、胡须、衣着这些特征，但要重新设计、从头画，不描摹；不用近现代受版权保护的照片，也不照搬任何动漫或游戏角色。
+- 十二个人要一眼分得开：体型、年龄、脸型、眼睛、发型、胡须、衣服轮廓都不能重样，头像和小人要像同一个人。
 
 **内容**
 
@@ -76,7 +77,7 @@ npm run dev
 npm run build
 ```
 
-`npm run build` 依次做类型检查、战斗测试和打包，约 15 秒。看到 `✓ 战斗测试 7217 项通过` 和 `dist/index.html` 就是好的。**每次改完都要跑它**，测试项数会随角色和招式增减。
+`npm run build` 依次做类型检查、战斗测试和打包，约 15 秒。看到 `✓ 战斗测试 8171 项通过` 和 `dist/index.html` 就是好的。**每次改完都要跑它**，测试项数会随角色和招式增减。
 
 | 命令 | 什么时候用 | 大约多久 |
 |---|---|---|
@@ -108,7 +109,10 @@ npm run build
 | 电脑对手怎么想 | `src/ai/ai.ts`，每人的偏好在角色文件的 `ai` 里 |
 | 键位和触屏按键位置 | `src/input/input.ts` |
 | 菜单、选人、出招表、设置、结算 | `src/ui/app.ts`、`src/ui/style.css` |
-| 人物外形（衣服、头发、武器） | `src/render/body/chars.ts`、`chars2.ts`、`chars3.ts` |
+| 小人的外形（体型、衣服、头发、武器） | `src/render/body/chars1.ts`（牛顿、安宁、法拉第、墨子）、`chars2.ts`（伽利略、张衡、达芬奇、阿基米德）、`chars3.ts`（富兰克林、海什木、洛芙莱斯、门捷列夫）、`helpers.ts`（援助） |
+| 小人的身体零件、五官、上色 | `src/render/body/model.ts`、`face.ts`（十种眼睛和各种表情的像素图）、`raster.ts`（四档明暗、衣褶、描边） |
+| 每个人的战斗架势（待机、出招起手和收招） | `art/stances.py`，改完运行 `python3 art/clips.py` |
+| 漫画头像（大招特写、选人大图、方框小头像） | `art/faces1.py` 到 `faces4.py` 每人一个函数，画笔在 `art/ink.py`，取景在 `art/portrait.py` |
 | 人物动作 | `art/anims*.py`，生成 `src/assets/clips.json` |
 | 场景怎么摆 | `src/render/stages.ts`，图块由 `art/stage*.py` 画 |
 | 大型特效、必杀背景、大道具 | `src/render/vfx.ts` 和 `moves.ts`、`domain.ts`、`props.ts`（每招用哪件在 `src/data/combos/sets.ts`） |
@@ -289,13 +293,13 @@ j1: { name: '普攻一段', key: 'J', n: 22, cat: 0,
 
 **人物和动作**
 
-5. `src/render/body/chars3.ts` 画外形，在 `chars.ts` 的 `MODELS` 登记。
-6. `art/anims_new3.py` 写手写动作，在 `art/anims.py` 的 `CHARS` 登记；`art/anims_combo.py` 写自动动作，在 `BODY` 登记。
-7. `art/bust.mjs` 的 `POSE` 和 `art/portrait.py` 的 `CUT`：头像的姿势和眼睛、眉毛颜色。
+5. `src/render/body/chars3.ts` 画小人：`size` 身高、`dim` 骨架宽窄、`face` 眼型和年龄、`rings` 衣摆、`strands` 飘动的头发，发束用 `tufts` 画尖。在 `chars.ts` 的 `MODELS` 登记。
+6. `art/stances.py` 写一套自己的战斗架势，剪影不能和别人像，测试会检查。`art/anims_new3.py` 写手写动作，在 `art/anims.py` 的 `CHARS` 登记；`art/anims_combo.py` 写自动动作，在 `BODY` 登记。
+7. `art/faces3.py` 写一个头像函数，在文件末尾的 `FACES` 登记。坐标原点在两眼之间，脸朝右；颜色直接用小人的调色板，所以第二套配色会自动生成。`python3 art/portrait.py 图.png <代号>` 看效果，`python3 art/build.py faces` 只重新生成头像。
 
 **画面**
 
-8. `src/render/assets.ts` 的 `Alts`、`moves.ts` 的 `MATTER` 和 `HUE`、`vfx.ts` 的 `MAT`、`domain.ts` 的 `DOMAIN`、`scene.ts` 的 `SHOWS` 和 `STYLE`。
+8. `moves.ts` 的 `MATTER` 和 `HUE`、`vfx.ts` 的 `MAT`、`domain.ts` 的 `DOMAIN`、`scene.ts` 的 `SHOWS` 和 `STYLE`。
 9. 新的飞行道具要在 `shots3.ts` 里有画法。必杀背景想用新的，在 `domain.ts` 里加一段着色器。
 10. 有特殊机制的，在 `src/ui/app.ts` 的 `OWN` 写说明。
 

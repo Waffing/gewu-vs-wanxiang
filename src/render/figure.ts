@@ -22,9 +22,3 @@ export class Figure {
   image(x: number, y: number, face: number, k: number, o: { a?: number; mix?: number[] }) { this.quad(0, x, y + 98 * k, face, this.a.sx * k, -this.a.sy * k, o); }
   ghosts() { for (const g of this.trail) this.quad(g.s, g.x, g.y, g.face, g.sx, g.sy, { a: .62 * (1 - g.t / g.n), mix: [g.c[0] * .5 + .1, g.c[1] * .5 + .1, g.c[2] * .5 + .16, .62] }); }
 }
-/** Head and shoulders of a character as a small picture, for icons. */
-const pics: Record<string, HTMLCanvasElement> = {};
-export function bust(id: string, alt = false): HTMLCanvasElement {
-  const k = id + alt; if (pics[k]) return pics[k]; const a = new Actor(id, alt), b: Body = { id, x: 0, y: 0, vx: 0, vy: 0, face: 1, st: 'idle', an: 'idle', at: 0, hs: 0 }; for (let i = 0; i < 40; i++) { b.at++; a.tick(b); } a.mood = 's'; a.draw(); const [hx, hy] = a.head(), S = 40, c = document.createElement('canvas'); c.width = c.height = S;
-  const x0 = Math.round(OX + hx - 19), y0 = Math.round(OY - hy - 21), im = new ImageData(S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const s = ((y + y0) * W + x + x0) * 4, d = (y * S + x) * 4; for (let q = 0; q < 4; q++) im.data[d + q] = a.r.bytes[s + q] ?? 0; } c.getContext('2d')!.putImageData(im, 0, 0); return (pics[k] = c);
-}

@@ -4,6 +4,8 @@
 
 ![对战画面](docs/images/03-fight.jpg)
 
+![十二名角色](docs/images/13-roster.jpg)
+
 ## 直接玩
 
 - **在线试玩**：<https://waffing.github.io/gewu-vs-wanxiang/>，电脑和手机都能打开。仓库主人要先打开一次 GitHub Pages，步骤见[下面](#打开在线试玩)。
@@ -93,7 +95,7 @@ GitHub 免费账号只能给公开仓库开 Pages，私有仓库需要 GitHub Pr
 - `src/render/vfx.ts`、`domain.ts`、`moves.ts`：着色器大型特效、必杀领域背景、每招用哪些特效
 - `src/render/props.ts`、`src/data/combos/sets.ts`：十六种大道具的画法，以及每招用哪一件
 - `src/render`、`src/audio`、`src/input`、`src/ui`：画面、合成音效、键盘和触屏、界面
-- `art`：生成场景、特效、头像和动作数据的脚本。改了招式时间后，先运行 `node tools/moves.mjs`，再运行 `python3 art/clips.py`，普攻、技能和必杀还要改 `art/anims*.py` 里的动作长度；改了伤害后，运行 `node tools/damage.mjs -w` 更新出招表里的数字
+- `art`：生成场景、特效、头像和动作数据的脚本。头像在 `faces1.py` 到 `faces4.py`，每人一个绘制函数，只改头像时运行 `python3 art/build.py faces`。改了招式时间后，先运行 `node tools/moves.mjs`，再运行 `python3 art/clips.py`，普攻、技能和必杀还要改 `art/anims*.py` 里的动作长度；改了伤害后，运行 `node tools/damage.mjs -w` 更新出招表里的数字
 - `docs/AI交接说明.md`：给其他 AI 或程序员的修改说明
 - `docs/计划.md`：完整计划、人物红线和每一轮改动的记录
 

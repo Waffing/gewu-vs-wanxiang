@@ -1,7 +1,8 @@
 import clips from '../../assets/clips.json' with { type: 'json' };
 import { FIGHTERS } from '../../data/fighters.ts';
 import type { Move } from '../../sim/types.ts';
-import { MODELS, drawFace } from './chars.ts';
+import { MODELS } from './chars.ts';
+import { drawFace } from './face.ts';
 import type { Model } from './model.ts';
 import { Raster, trail } from './raster.ts';
 import { BASE, CH, NC, Soft, joints, put, type Part, type Pose } from './rig.ts';
@@ -41,7 +42,7 @@ export class Actor {
   private an = ''; private at = -1; private face: 1 | -1 = 1; private px = 0; private py = 0; private first = true; private phase = 0; private flip = 0; private vs = 0; private clock = Math.floor(Math.random() * 200); private stuck = 0; private ground = true; private blink = 90;
   private sq = new Spring(.16, .72); private hd = new Spring(.12, .78); private tor = new Spring(.2, .7); private leanS = 0; private leanV = 0; private look = 0; private str = new Spring(.2, .7); private kick = new Spring(.22, .7);
   blade: { a: number[]; on: boolean; t: number }[] = []; private J!: ReturnType<typeof joints>; private tick0 = 0; private carry = 0;
-  constructor(id: string, alt = false) { this.id = id; this.alt = alt; this.M = MODELS[id]; this.set = SETS[id]; this.soft = new Soft(this.M.rings, this.M.strands); }
+  constructor(id: string, alt = false) { this.id = id; this.alt = alt; this.M = MODELS[id]; this.set = SETS[id]; this.r.k = this.M.size; this.r.kinds(this.M.mat); this.soft = new Soft(this.M.rings, this.M.strands, this.M.hk); }
   /** Pushes on the body: squash (landing), stretch (jump), kick (being struck, + is forward). */
   push(k: 'squash' | 'stretch' | 'kick' | 'flip', v = 1) { if (k === 'squash') { this.sq.v -= v; this.str.v -= v * .006; } else if (k === 'stretch') this.str.v += v * .03; else if (k === 'flip') this.flip = 1; else { this.kick.v += v; this.hd.v -= v * .8; } }
   teleport() { this.first = true; }
@@ -53,7 +54,7 @@ export class Actor {
   private target(b: Body, o: Pose): string {
     const S = this.set, t = b.at + (this.stuck > 0 ? 1 - 1 / (1 + this.stuck * .16) : 0);
     if (b.st === 'run' && S.run) {
-      const f = S.run.at(this.phase * S.run.n, o), c = 2 * PI * this.phase, u = this.phase, v = (u + .5) % 1, base = S.idle.p[0][CH.hy]; for (const [k, q, i] of [[CH.nf, u, CH.np], [CH.ff, v, CH.fp]]) { o[k] = curve(FT, FX, q); o[k + 1] = max(0, curve(FT, FY, q)); o[i] = curve(FT, FP, q); }
+      const f = S.run.at(this.phase * S.run.n, o), c = 2 * PI * this.phase, u = this.phase, v = (u + .5) % 1, base = S.run.p[0][CH.hy] + 1; for (const [k, q, i] of [[CH.nf, u, CH.np], [CH.ff, v, CH.fp]]) { o[k] = curve(FT, FX, q); o[k + 1] = max(0, curve(FT, FY, q)); o[i] = curve(FT, FP, q); }
       o[CH.hy] = base - 1.5 + 2.8 * cos(2 * c - .84 * 2 * PI); o[CH.twist] = 15 * cos(c); o[CH.lean] += 2 * sin(2 * c); o[CH.w] += 5 * sin(2 * c + 1); o[CH.nh + 1] += 1.4 * cos(2 * c - 1); o[CH.vx] = o[CH.vy] = 0; return f;
     }
     if (b.st === 'air' && S.jump) { const f = b.vy > .6 ? S.jump.at(4 + cl((8.5 - b.vy) / 7.9, 0, 1) * 20, o) : S.fall.at(cl((.6 - b.vy) / 8.6, 0, 1) * 24, o); if (this.flip > 0) { const u = 1 - this.flip, e = u * u * (3 - 2 * u), k = sin(PI * u); o[CH.rot] = -360 * e; for (const [i, v] of [[CH.nf, 13], [CH.nf + 1, 24], [CH.ff, 3], [CH.ff + 1, 22], [CH.lean, 30], [CH.head, 16]]) o[i] += (v - o[i]) * k * .85; } o[CH.vx] = o[CH.vy] = 0; return f; }
@@ -65,7 +66,7 @@ export class Actor {
     this.clock++; const frozen = b.at === this.at && !this.first && (b.hs > 0 || this.stuck > 0); this.stuck = frozen ? this.stuck + 1 : 0; if (this.first) { this.face = b.face; this.px = b.x; this.py = b.y; this.vs = b.vx; }
     const dx0 = b.x - this.px, dy = b.y - this.py, far = abs(dx0) > 60 || abs(dy) > 60;
     if (b.face !== this.face) { this.face = b.face; this.mirror(this.cur); this.mirror(this.old); this.soft.mirror(); this.leanS = -this.leanS; this.leanV = -this.leanV; this.kick.x = -this.kick.x; this.kick.v = -this.kick.v; this.an = '~'; }
-    if (b.st === 'run' && !frozen) this.phase = (this.phase + max(abs(b.vx), 1.4) / STRIDE) % 1; if (this.flip > 0 && !frozen) this.flip = max(0, this.flip - 1 / 21); if (b.st !== 'air') this.flip = 0;
+    if (b.st === 'run' && !frozen) this.phase = (this.phase + max(abs(b.vx), 1.4) / STRIDE / this.M.size) % 1; if (this.flip > 0 && !frozen) this.flip = max(0, this.flip - 1 / 21); if (b.st !== 'air') this.flip = 0;
     const key = b.st === 'air' ? 'air' : b.st === 'run' ? 'run' : b.an, cut = key !== this.an || (b.at < this.at && b.an !== 'idle' && b.an !== 'stun'), was = this.an; this.mood = this.target(b, this.goal); if (cut) { if (b.st === 'run' && was !== 'run') { this.phase = this.cur[CH.nf] > this.cur[CH.ff] ? .06 : .56; this.mood = this.target(b, this.goal); } this.join(b, key); } this.an = key; this.at = b.at;
     const G = this.goal, C = this.cur, O = this.old; O.set(C); this.t++; const T = this.T, t = this.t; if (t < T && !this.first) { for (let c = 0; c < NC; c++) { const x0 = this.x0[c], v0 = this.v0[c]; if (x0 === 0 && v0 === 0) { C[c] = G[c]; continue; } let D = T; if (x0 * v0 < 0) D = min(T, max(2, -5 * x0 / v0)); if (t >= D) { C[c] = G[c]; continue; } const a0 = x0 > 0 ? max(0, (-8 * v0 * D - 20 * x0) / (D * D)) : min(0, (-8 * v0 * D - 20 * x0) / (D * D)), D2 = D * D, A = -(a0 * D2 + 6 * v0 * D + 12 * x0) / (D2 * D2 * D), B = (3 * a0 * D2 + 16 * v0 * D + 30 * x0) / (D2 * D2), E = -(3 * a0 * D2 + 12 * v0 * D + 20 * x0) / (D2 * D); C[c] = G[c] + ((A * t + B) * t + E) * t * t * t / 2 + a0 * t * t / 2 + v0 * t + x0; } if (this.step2 > 0) { const u = t / T, l = sin(PI * u); if (G[CH.nf + 1] < 1) C[CH.nf + 1] = max(C[CH.nf + 1], l * min(7, abs(this.x0[CH.nf]) * .24)); if (G[CH.ff + 1] < 1) C[CH.ff + 1] = max(C[CH.ff + 1], l * min(7, abs(this.x0[CH.ff]) * .24)); } } else C.set(G);
     const grounded = b.y <= 0 || !!b.plat, acc = (b.vx - this.vs) * b.face; this.vs += (b.vx - this.vs) * .16; const lead = b.st === 'run' || b.st === 'idle' || b.st === 'land' || b.st === 'air' ? cl(acc * 4.4, -15, 13) : 0;
@@ -73,8 +74,8 @@ export class Actor {
     const calm = b.st === 'idle' || b.st === 'run' || b.st === 'air' || b.st === 'guard'; this.look += ((calm ? cl((b.y - foeY) * .13, -17, 15) : 0) - this.look) * .14;
     const Q = this.out; this.pre.set(Q); Q.set(C); const lag = cl(this.leanS - C[CH.lean] - this.tor.x, -30, 30); Q[CH.lean] += this.tor.x - this.kick.x; Q[CH.sp] += cl(lag * .7 - this.kick.x * .9, -34, 34); Q[CH.head] += this.look + this.hd.x + lag * .35; Q[CH.hy] += this.sq.x + .35 * sin(this.clock * .083); Q[CH.sh] += .7 * sin(this.clock * .083 - .6); this.sy = cl(1 + this.str.x, .86, 1.14); this.sx = 1 / this.sy;
     const J = (this.J = joints(Q, this.M.dim)), g = frozen ? .12 : 1, br = .5 + .5 * sin(this.clock * .017) + .3 * sin(this.clock * .061); if (this.first || far) { this.soft.fresh = this.first ? true : this.soft.fresh; this.blade = []; }
-    this.soft.step(J, far ? 0 : dx0 * b.face * g, far ? 0 : dy * g, (-Q[CH.vx] * .5 - br * .5 * b.face) * g, -Q[CH.vy] * .5 * g); if (Q[CH.rot] % 360 === 0) this.soft.floor(grounded ? 0 : -b.y); else if (grounded) this.soft.floor(-1);
-    if (this.M.weapon) { const go = frozen ? .14 : 1, win = b.st === 'move' && this.cutting(b); if (win) this.carry = 3; else if (this.carry > 0 && !frozen) this.carry--; const on = win || this.carry > 0, q = new Float64Array(NC); for (let i = 1; i <= 3; i++) { const u = i / 3; if (this.first) q.set(Q); else { for (let c = 0; c < NC; c++) q[c] = this.pre[c] + (Q[c] - this.pre[c]) * u; for (const c of ANG) q[c] = this.pre[c] + wrap(Q[c] - this.pre[c]) * u; } const [m, n] = this.M.blade(joints(q, this.M.dim), q), X = this.px + dx0 * u, Y = this.py + dy * u; this.blade.push({ a: [X + m[0] * b.face, Y + m[1], X + n[0] * b.face, Y + n[1]], on, t: this.tick0 + u * go }); } this.tick0 += go; while (this.blade.length > 60 || (this.blade[0] && this.tick0 - this.blade[0].t > 6)) this.blade.shift(); }
+    this.soft.step(J, far ? 0 : dx0 * b.face * g, far ? 0 : dy * g, (-Q[CH.vx] * .5 - br * .5 * b.face) * g, -Q[CH.vy] * .5 * g); if (Q[CH.rot] % 360 === 0) this.soft.floor(grounded ? 0 : -b.y / this.M.size); else if (grounded) this.soft.floor(-1);
+    if (this.M.weapon) { const go = frozen ? .14 : 1, win = b.st === 'move' && this.cutting(b); if (win) this.carry = 3; else if (this.carry > 0 && !frozen) this.carry--; const on = win || this.carry > 0, q = new Float64Array(NC); for (let i = 1; i <= 3; i++) { const u = i / 3; if (this.first) q.set(Q); else { for (let c = 0; c < NC; c++) q[c] = this.pre[c] + (Q[c] - this.pre[c]) * u; for (const c of ANG) q[c] = this.pre[c] + wrap(Q[c] - this.pre[c]) * u; } const [m, n] = this.M.blade(joints(q, this.M.dim), q), X = this.px + dx0 * u, Y = this.py + dy * u; const k = this.M.size; this.blade.push({ a: [X + m[0] * k * b.face, Y + m[1] * k, X + n[0] * k * b.face, Y + n[1] * k], on, t: this.tick0 + u * go }); } this.tick0 += go; while (this.blade.length > 60 || (this.blade[0] && this.tick0 - this.blade[0].t > 6)) this.blade.shift(); }
     if (--this.blink < -4) this.blink = 110 + floor(Math.random() * 190); this.px = b.x; this.py = b.y; if (grounded && !this.ground && b.st !== 'fly' && b.st !== 'bounce') this.push('squash', cl(2.2 - dy * .28, 2.4, 5)); this.ground = grounded; this.first = false;
   }
   private join(b: Body, key: string) {
@@ -85,9 +86,9 @@ export class Actor {
 
   /** Turns the current pose into pixels. */
   draw() {
-    const r = this.r, J = this.J; if (!J) return; r.clear(); this.M.draw(r, J, this.out, this.soft); r.shade(this.alt ? this.M.alt : this.M.pal, this.M.flat, this.face); drawFace(r, J, this.M, this.blink < 0 && this.mood !== 'x' ? 'z' : this.mood, this.face);
+    const r = this.r, J = this.J; if (!J) return; r.clear(); const pal = this.alt ? this.M.alt : this.M.pal, mood = this.blink < 0 && this.mood !== 'x' ? 'z' : this.mood; this.M.draw(r, J, this.out, this.soft); r.shade(pal, this.face); drawFace(r, J, this.M, mood, pal);
     const L = this.blade, now = this.tick0, seg: number[][] = []; for (const p of L) if (p.on && now - p.t < 5.4) seg.push([(p.a[0] - this.px) * this.face, p.a[1] - this.py, (p.a[2] - this.px) * this.face, p.a[3] - this.py, 1 - (now - p.t) / 5.4]); if (seg.length > 2) trail(r, seg, this.M.tcol);
   }
   /** Where the head is, for close-ups. */
-  head(): [number, number] { return this.J ? [this.J.hd[0], this.J.hd[1]] : [0, 80]; }
+  head(): [number, number] { const k = this.M.size; return this.J ? [this.J.hd[0] * k, this.J.hd[1] * k] : [0, 80]; }
 }

@@ -1,52 +1,52 @@
-"""Large busts: super cut-in, character select and the HUD icon. The body comes from the live model, the face is painted here."""
-import json, math, os, subprocess, tempfile
+"""Portraits in the manner of an action comic: the cut-in of a big special (cut), the calm picture (sel) and a small framed face (icon).
+Every person has a drawing function of their own in faces1.py to faces4.py. The features follow likenesses that have been in the public
+domain for a century or more; everything is drawn from scratch. python3 art/portrait.py out.png [ids] shows them, ALT=1 the second outfit."""
+import json, math, os, subprocess, sys
+from concurrent.futures import ProcessPoolExecutor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import faces1, faces2, faces3, faces4
+from ink import H, INK, SCALE, W, Pen, mix
 from PIL import Image, ImageDraw
 
-PW, PH = 200, 150; HERE = os.path.dirname(os.path.abspath(__file__)); TMP = tempfile.mkdtemp()
-subprocess.run(['node', '--no-warnings', os.path.join(HERE, 'bust.mjs'), TMP], check=True); INFO = json.load(open(os.path.join(TMP, 'info.json')))
-rgb = lambda v: (v & 255, v >> 8 & 255, v >> 16 & 255)
+FACES = {**faces1.FACES, **faces2.FACES, **faces3.FACES, **faces4.FACES}
+PAL = json.loads(subprocess.run(['node', '--no-warnings', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pal.mjs')], capture_output=True, check=True, text=True).stdout)
 
 
-def rot(u, v, a): a = math.radians(a); return u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)
+CORNER = 9          # how much of each corner the frame of an icon cuts off
+TIGHT = {}          # name -> (dx, dy, zoom) of the icon, where the usual crop does not suit
+CLOSE = {}          # the same for the cut-in
 
 
-def bust(name, iris, brow, lash, mood):
-    I = INFO[name]; img = Image.frombytes('RGBA', (PW, PH), open(os.path.join(TMP, f"{name}_{'cut' if mood == 'a' else 'sel'}.raw"), 'rb').read()); d = ImageDraw.Draw(img); hd, k = I['hd'], I['k']; A = I['a']; sh = rgb(I['skin'])
-    q = lambda u, v: (lambda p: ((hd[0] + p[0]) * k + I['ox'], I['oy'] - (hd[1] + p[1]) * k))(rot(u, v, A))
-    P = lambda pts, col: d.polygon([q(*p) for p in pts], fill=col)
-    K, Wt = (30, 22, 44), (252, 250, 246); dark = tuple(int(v * .55) for v in iris); lite = tuple(min(255, int(v * .5 + 140)) for v in iris)
-    sq = {'a': .0, 's': .5, 'n': .15}[mood]
-    for x0, w, s in ((.1, 3.5, 1), (4.9, 2.5, 1)):                     # near eye, far eye (3/4 view)
-        x1 = x0 + w; t = 2.5 - sq; b = -1.5 + sq * .4
-        P([(x0, t - .5), (x1, t), (x1 - .1, b + .5), (x0 + w * .55, b), (x0 + .3, b + .7)], Wt)
-        i0, i1 = x0 + w * .30, x0 + w * .86
-        P([(i0, t), (i1, t), (i1, b + .5), ((i0 + i1) / 2, b), (i0, b + .5)], iris); P([(i0, t), (i1, t), (i1, 1.0), (i0, 1.0)], dark); P([(i0 + .3, b + 1), (i1 - .3, b + 1), ((i0 + i1) / 2, b + .3)], lite)
-        P([((i0 + i1) / 2 - .4, 1.5), ((i0 + i1) / 2 + .5, 1.5), ((i0 + i1) / 2 + .5, -.1), ((i0 + i1) / 2 - .4, -.1)], K); P([(i0 + .1, t - .3), (i0 + .95, t - .3), (i0 + .95, t - 1.3), (i0 + .1, t - 1.3)], (255, 255, 255))
-        P([(x0 - .5, t - 1.0), (x0 + .2, t + .15), (x1, t + .55), (x1 + .3, t + .1), (x1, t - .2), (x0 + .4, t - .55)], lash); P([(x0 + .4, b + .5), (x0 + w * .6, b - .15), (x1 - .4, b + .3), (x0 + w * .6, b + .1)], dark)
-        lift = {'a': -.9, 's': .5, 'n': 0}[mood]
-        if x0 < 3: P([(x0 - .8, 4.7 - lift * .8), (x1 + .4, 4.3 + lift), (x1 + .3, 3.6 + lift), (x0 - .4, 4.1 - lift * .8)], brow)
-        else: P([(x0 - .2, 4.2 + lift), (x1 + .2, 4.7 - lift * .6), (x1, 4.0 - lift * .6), (x0 - .1, 3.5 + lift)], brow)
-    P([(5.3, -.2), (6.0, -2.0), (4.9, -2.3), (5.4, -1.9)], sh)                                    # nose
-    if mood == 'a': P([(2.5, -3.7), (5.9, -3.9), (5.4, -5.7), (3.4, -5.6)], (96, 26, 40)); P([(2.7, -3.8), (5.8, -4.0), (5.6, -4.5), (2.9, -4.4)], Wt); P([(3.4, -5.0), (5.3, -5.1), (5.0, -5.7), (3.6, -5.6)], (214, 96, 92))
-    elif mood == 's': P([(2.6, -3.9), (4.4, -4.6), (6.0, -4.1), (5.8, -4.5), (4.4, -5.1), (2.8, -4.5)], (150, 70, 66))
-    else: P([(3.1, -4.3), (5.6, -4.4), (5.5, -4.9), (3.3, -4.8)], (150, 70, 66))
-    return img
+def look(name, mood, alt, **o): fn, base = FACES[name]; p = Pen(PAL[name]['alt' if alt else 'pal'], **{**base, **o}); fn(p, mood); return p
 
 
-CUT = {'newton': ((72, 138, 232), (120, 124, 166), (44, 40, 78)), 'anning': ((54, 170, 116), (126, 46, 28), (72, 26, 30)), 'faraday': ((236, 146, 44), (94, 52, 38), (56, 30, 32)), 'mozi': ((164, 102, 46), (44, 38, 56), (24, 20, 34)),
-       'galileo': ((150, 92, 216), (96, 44, 34), (54, 26, 32)), 'zhangheng': ((34, 138, 116), (44, 40, 58), (22, 20, 34)), 'davinci': ((70, 146, 180), (168, 108, 44), (92, 50, 40)), 'archimedes': ((74, 128, 176), (86, 96, 114), (44, 48, 66)),
-       'franklin': ((66, 128, 206), (130, 84, 52), (74, 46, 44)), 'alhazen': ((112, 86, 58), (52, 40, 44), (28, 22, 34)), 'lovelace': ((106, 166, 60), (70, 38, 36), (44, 24, 34)), 'mendeleev': ((44, 150, 176), (92, 72, 70), (80, 58, 56))}
+def cut(name, alt):
+    """The cut-in: close up, leaning into the blow."""
+    dx, dy, z = CLOSE.get(name, (0, 0, 1)); return look(name, 'a', alt, ox=108 + dx, oy=50 + dy, k=1.24 * z, rot=6).done().crop((0, 0, W * SCALE, 100 * SCALE))
 
 
-def make(name): return {'cut': bust(name, *CUT[name], 'a'), 'sel': bust(name, *CUT[name], 's')}
+def icon(name, alt):
+    """The face alone in a frame with cut corners, on the fighter's own colour: 64 x 64 units."""
+    dx, dy, z = TIGHT.get(name, (0, 0, 1)); p = look(name, 's', alt, ox=100 + dx, oy=72 + dy, k=.8 * z); c = tuple(int(PAL[name]['color'][i:i + 2], 16) for i in (1, 3, 5)); q = Pen(PAL[name]['pal'], 0, 0, 1); x0, y0 = 68, 43
+    q.fill([(0, 0), (W, 0), (W, H), (0, H)], mix(c, INK, .45), raw=True)
+    for i in range(16): a = i * .3927 + .1; q.fill([(100, 78), (100 + math.cos(a) * 90, 78 + math.sin(a) * 90), (100 + math.cos(a + .19) * 90, 78 + math.sin(a + .19) * 90)], mix(c, (255, 255, 255), .12), raw=True)
+    q.im.alpha_composite(p.im); im = q.done().crop((x0 * SCALE, y0 * SCALE, (x0 + 64) * SCALE, (y0 + 64) * SCALE)); n = im.width; k = CORNER * SCALE; d = ImageDraw.Draw(im)
+    for a, b, u, v in ((0, 0, 1, 1), (n - 1, 0, -1, 1), (0, n - 1, 1, -1), (n - 1, n - 1, -1, -1)): d.polygon([(a, b), (a + u * k, b), (a, b + v * k)], fill=(0, 0, 0, 0))
+    return im
 
 
-def alt(name): return [[list(rgb(a)), list(rgb(b))] for a, b in INFO[name]['swap']]
+def draw(a): name, kind, alt = a; return cut(name, alt) if kind == 'cut' else icon(name, alt) if kind == 'icon' else look(name, 's', alt, ox=112, oy=58, k=.98).done().crop((28 * SCALE, 0, 178 * SCALE, H * SCALE))
+
+
+def make():
+    """All pictures by name: newton_cut, newton_sel, newton_icon, each once more with a 2 behind it in the second outfit; the assistants only need an icon."""
+    J = [(n, m, alt) for n in FACES for m in ('cut', 'sel', 'icon') for alt in (False, True) if n not in faces4.FACES or (m == 'icon' and not alt)]
+    with ProcessPoolExecutor() as ex: return {f"{n}_{m}{'2' if alt else ''}": im for (n, m, alt), im in zip(J, ex.map(draw, J))}
 
 
 if __name__ == '__main__':
-    import sys
-    s = Image.new('RGBA', (PW * 2, PH * len(CUT)), (92, 116, 150, 255))
-    for i, n in enumerate(CUT):
-        m = make(n); s.alpha_composite(m['cut'], (0, i * PH)); s.alpha_composite(m['sel'], (PW, i * PH))
-    s.resize((PW * 5, PH * len(CUT) * 5 // 2), 0).save(sys.argv[1])
+    ids = [i for i in sys.argv[2:] if i in FACES] or list(FACES); alt = bool(os.environ.get('ALT')); w, h = W * SCALE, H * SCALE; s = Image.new('RGBA', ((w * 2 + 150) * 2, h * ((len(ids) + 1) // 2)), (96, 112, 138, 255))
+    for i, n in enumerate(ids):
+        x, y = i % 2 * (w * 2 + 150), i // 2 * h
+        for j, k in enumerate(('cut', 'sel', 'icon')): s.alpha_composite(draw((n, k, alt)), (x + j * w + (j > 1) * 10, y))
+    s.convert('RGB').save(sys.argv[1])
