@@ -4,7 +4,7 @@ import { AID_MAX, def, element, hitBox, hurtBox, moveOf, projBox } from '../sim/
 import type { Assets } from './assets.ts';
 import { BLUE, Bigs, DUST, GOLD, PALE, tones, vivid } from './big.ts';
 import type { Body } from './body/actor.ts';
-import { Figure, bust } from './figure.ts';
+import { Figure } from './figure.ts';
 import type { Gl, Tex } from './gl.ts';
 import { Domain } from './domain.ts';
 import { BIGFX, ELEM, HUE, MATTER, PLASMA } from './moves.ts';
@@ -38,10 +38,10 @@ const SHOWS: Record<string, [string, string, number][][]> = {
 };
 
 /** What sets a fighter apart on screen: energy flask, the blow struck when a match is chosen, what circles it when transformed, how much of the portrait fits the cut-in. */
-const STYLE: Record<string, { flask: string; blow: [string, number]; ring?: [string, number]; pet?: string; wide?: number }> = {
-  newton: { flask: 'f1', blow: ['j4', 40], ring: ['orb', 2] }, anning: { flask: 'f2', blow: ['j3', 40], ring: ['shard', 6], wide: 138 }, faraday: { flask: 'f3', blow: ['j5', 38], ring: ['zap', 4] }, mozi: { flask: 'f4', blow: ['j4', 42], wide: 128, ring: ['chip', 5], pet: 'beast' },
-  galileo: { flask: 'f5', blow: ['j4', 38], ring: ['moon', 4] }, zhangheng: { flask: 'f6', blow: ['j4', 40], ring: ['bead', 5], wide: 128 }, davinci: { flask: 'f7', blow: ['j4', 38], ring: ['quill', 5] }, archimedes: { flask: 'f8', blow: ['j4', 45], ring: ['ballB', 3] },
-  franklin: { flask: 'f9', blow: ['j4', 38], ring: ['key', 4] }, alhazen: { flask: 'f10', blow: ['j4', 40], ring: ['lentil', 5] }, lovelace: { flask: 'f11', blow: ['j4', 38], ring: ['cog', 5] }, mendeleev: { flask: 'f12', blow: ['j4', 40], ring: ['elem', 3], wide: 132 },
+const STYLE: Record<string, { flask: string; blow: [string, number]; ring?: [string, number]; pet?: string }> = {
+  newton: { flask: 'f1', blow: ['j4', 40], ring: ['orb', 2] }, anning: { flask: 'f2', blow: ['j3', 40], ring: ['shard', 6] }, faraday: { flask: 'f3', blow: ['j5', 38], ring: ['zap', 4] }, mozi: { flask: 'f4', blow: ['j4', 42], ring: ['chip', 5], pet: 'beast' },
+  galileo: { flask: 'f5', blow: ['j4', 38], ring: ['moon', 4] }, zhangheng: { flask: 'f6', blow: ['j4', 40], ring: ['bead', 5] }, davinci: { flask: 'f7', blow: ['j4', 38], ring: ['quill', 5] }, archimedes: { flask: 'f8', blow: ['j4', 45], ring: ['ballB', 3] },
+  franklin: { flask: 'f9', blow: ['j4', 38], ring: ['key', 4] }, alhazen: { flask: 'f10', blow: ['j4', 40], ring: ['lentil', 5] }, lovelace: { flask: 'f11', blow: ['j4', 38], ring: ['cog', 5] }, mendeleev: { flask: 'f12', blow: ['j4', 40], ring: ['elem', 3] },
 };
 /** Effects that stay with whoever made them, or that play in their own way. v is the number given in the move. */
 const FXO: Record<string, (v: number, up: boolean) => Partial<Fx>> = {
@@ -180,7 +180,7 @@ export class Scene {
     const an = this.as.meta.fx.anims; this.fx = this.fx.filter((p) => p.t < (p.life ?? an[p.a][1] * p.d) && (!p.mv || (p.follow!.st === 'move' && p.follow!.mv === p.mv))); for (const t of this.tips) t.t++; this.tips = this.tips.filter((t) => t.t < (t.z ? 64 : 46)); for (const q of this.toll) if (q.t > 0) q.t--;
     for (const l of this.leaves) { l.x -= .5 + Math.sin(l.p + this.clock * .02) * .4; l.y -= .34; const hw = this.vw / this.z * .56; if (l.y < -40) { l.y = 260 / this.z; l.x = this.cx + (Math.random() - .3) * hw * 2; } else if (l.x < this.cx - hw) l.x += hw * 2; else if (l.x > this.cx + hw) l.x -= hw * 2; }
     this.slide += ((this.mode === 'title' ? .3 : 0) - this.slide) * (this.camN < 2 ? 1 : .12);
-    if (this.mode === 'show') { this.big.tick(); for (const p of this.show) this.poser(p); this.dark += (.42 - this.dark) * .1; this.z += (this.pickZ() - this.z) * .12; this.cx += (0 - this.cx) * .12; this.cy += ((this.low ? -8 : -44) - this.cy) * .12; return; }
+    if (this.mode === 'show') { this.big.tick(); for (const p of this.show) this.poser(p); this.dark += (.42 - this.dark) * .1; this.z += (this.pickZ() - this.z) * .12; this.cx += (0 - this.cx) * .12; this.cy += ((this.low ? -8 : this.high()) - this.cy) * .12; return; }
     this.big.tick(); if (this.wasFrz > 0 && w.frz === 0 && w.by >= 0 && w.ph === 'fight') { const o = w.f[w.by], q = tones(rgb(def(o).color)); this.big.add('ring', o.x, o.y + 46, 240, 180, 24, q); if (o.y < 4 || o.plat) this.big.add('wave', o.x, o.y + 28, 200, 30, 30, q); this.rush = this.wasFrz > 60 ? 34 : 22; this.shake = Math.max(this.shake, 8); } if (w.frz > 0) this.wasFrz = Math.max(this.wasFrz, w.frz); else this.wasFrz = 0; if (this.rush > 0) this.rush--;
     const D = this.dom; if (D) { D.t++; const o = w.f[D.i], stay = D.tr ? D.t < 56 : (o.st === 'move' && o.mv === 'si') || (D.t < 260 && w.pr.some((p) => p.o === D.i && PROJ[p.k].sup)); if (D.out > 0 || !stay || w.ph === 'intro') { if (++D.out > 15) this.dom = null; } }
     const hot = !this.dom && w.f.some((f) => f.st === 'move' && FIGHTERS[f.id].moves[f.mv]?.cat === 3); this.burn += ((hot ? 1 : 0) - this.burn) * (hot ? .3 : .12);
@@ -209,7 +209,10 @@ export class Scene {
   private was = [0, 0]; private stars = [0, 0];
   /** Opening shot: close on one fighter, then the other, then wide. */
   private arrive(w: World) { return w.pt < 112 ? 1.35 : .74; }
-  pickZ() { return this.low ? 1.5 : 1.3; }
+  /** Where the cards on the select screen begin, as a share of the height: heads and chests have to show above them. */
+  room = .45;
+  pickZ() { return this.low ? 1.5 : cl((this.room * 270 - 4) / 58, .9, 1.3); }
+  private high() { const z = this.pickZ(); return (50 * (1 - (z - 1) * .35) - Math.max(102, (1 - this.room) * 270 - 48 * z)) / z; }
   /** The winner stands lower and closer than the pair on the select screen. */
   low = false;
 
@@ -338,12 +341,15 @@ export class Scene {
   /** A bar with slanted ends; s is the side it grows towards, k how far its edges lean. */
   private slab(x0: number, s: number, n: number, y0: number, y1: number, c: number[], a = 1, k = .42) { if (n <= 0) return; const q = (y: number) => -s * (y - this.lean) * k, P = (x: number, y: number): [number, number] => [x + q(y), y]; this.gl.poly([P(x0, y0), P(x0 + s * n, y0), P(x0 + s * n, y1), P(x0, y1)], c, a); }
   private lean = 0;
-  private icon(id: string, alt = false) { return (this.icons[id + alt] ??= this.gl.texture(bust(id, alt))); }
+  /** A framed face from the portrait sheet, r: half its size. part: only the lower share of it. */
+  private icon(id: string, alt: boolean, x: number, y: number, r: number, s: number, o: { mix?: number[]; tint?: number[] } = {}, part = 1) { const F = this.as.meta.faces, f = F.frames[F.names[id + '_icon' + (alt ? '2' : '')]], h = Math.round(f[3] * part), z = r * 2 / f[2]; if (h > 0) this.gl.quad(this.as.tex.faces, f[0], f[1] + f[3] - h, f[2], h, x, y - r, f[2] / 2, h, { sx: z * s, sy: z, ...o }); }
+  /** An eight-sided plate; k: how much of each corner is missing. */
+  private octa(x: number, y: number, r: number, k: number, c: number[], a = 1) { const g = this.gl, q = r - k; g.poly([[x - q, y + r], [x + q, y + r], [x + r, y + q], [x - r, y + q]], c, a); g.rect(x - r, y - q, r * 2, q * 2, c, a); g.poly([[x - r, y - q], [x + r, y - q], [x + q, y - r], [x - q, y - r]], c, a); }
 
   private hud(w: World) {
     const g = this.gl, L = this.look, W = this.vw, H = VH, hw = W / 2, top = H / 2 - 6 - L.safe[0]; g.view(2 / W, 2 / H, 0, 0);
     if (this.cut) this.cutin(w);
-    const sl = L.safe[3], sr = L.safe[1], bw = Math.min(196, hw - Math.max(sl, sr) - 66), inn = over(this.hudK * 1.25), hide = 1 - inn;
+    const sl = L.safe[3], sr = L.safe[1], bw = Math.min(196, hw - Math.max(sl, sr) - 71), inn = over(this.hudK * 1.25), hide = 1 - inn;
     for (const f of w.f) {
       const i = f.i, s = i ? 1 : -1, D = def(f), jolt = this.bar[i] > 0 ? Math.sin(this.clock * 2.6) * this.bar[i] * .28 : 0, x0 = s * (25 + hide * 260) + jolt, y0 = top + (this.bar[i] > 0 ? Math.cos(this.clock * 3.3) * this.bar[i] * .16 : 0), col = rgb(D.color); this.lean = y0 - 12;
       // health: a pale strip shows what the last string took, then drains
@@ -351,14 +357,14 @@ export class Scene {
       const hc = (a: number[], b: number[]) => mixc(a, b, bl); this.slab(x0, s, bw * hp, y0 - 7, y0 - 18, hc([.80, .46, .15], [.80, .22, .14])); this.slab(x0, s, bw * hp, y0 - 7, y0 - 14, hc([.95, .70, .25], [1, .42, .22])); this.slab(x0, s, bw * hp, y0 - 7, y0 - 9.5, hc([1, .93, .58], [1, .74, .52])); if (hp > .02) this.slab(x0 + s * (bw * hp - 2), s, 2, y0 - 7, y0 - 18, [1, 1, .9]);
       const gl = (this.clock * 1.6 + i * 90) % 260; if (gl < bw * hp - 12) this.slab(x0 + s * gl, s, 9, y0 - 7, y0 - 18, [1, 1, 1], .22); for (let n = 1; n < 10; n++) this.slab(x0 + s * bw * n / 10 - s * .5, s, 1, y0 - 7, y0 - (n === 5 ? 14 : 10), INK, .8);
       // portrait
-      const ix = x0 + s * (bw + 22), F = this.as.meta.faces, ff = F.frames[F.names[f.id + '_sel']], alt = altOf(w, i), dk = w.rules.side?.[i]?.dark, hurt = this.bar[i] > 0 ? .35 : 0, iy = y0 - 16; g.rect(ix - 19, iy - 19, 38, 38, INK); g.rect(ix - 17.5, iy - 17.5, 35, 35, [.87, .65, .22]); g.rect(ix - 16, iy - 16, 32, 32, mixc(col.map((v) => v * .6), [.9, .2, .16], hurt)); g.quad(alt ? this.altFace(f.id) : this.as.tex.faces, ff[0] + 62, ff[1] + 25, 70, 70, ix, iy, 35, 35, { sx: .457 * (i ? -1 : 1), sy: .457, mix: this.bar[i] > 5 ? [1, 1, 1, .4] : undefined, tint: dk ? [.36, .3, .56] : undefined });
-      this.text(L.pre[i] + D.name + L.post[i], x0 + s * (bw - 6), y0 - 27, 9.5, '#fff8e6', i); if (w.team) { const Q = w.team[i], ty = y0 - 28; Q.ids.forEach((id, n) => { const x = x0 + s * (9 + n * 18), on = n === Q.at, out = n < Q.at, r = on ? 8.6 : 7.6; g.rect(x - r, ty - r, r * 2, r * 2, INK); g.rect(x - r + .9, ty - r + .9, r * 2 - 1.8, r * 2 - 1.8, on ? [1, .85, .42] : [.45, .4, .5]); g.rect(x - r + 1.8, ty - r + 1.8, r * 2 - 3.6, r * 2 - 3.6, rgb(FIGHTERS[id].color).map((v) => v * (out ? .2 : .55))); const z = (r - 1.6) / 19; g.quad(this.icon(id, i === 1 && w.team![0].ids.includes(id)), 1, 1, 38, 38, x, ty, 19, 19, { sx: z * s, sy: z, tint: out ? [.3, .3, .38] : undefined }); if (out) { const d = r - 2; g.poly([[x - d, ty + d], [x - d + 2, ty + d], [x + d, ty - d], [x + d - 2, ty - d]], [.86, .24, .22]); } }); } else if (w.rules.nth) { if (!i) { const B = Object.keys(L.bag), gap = Math.min(16, (bw - 62) / Math.max(1, B.length)), z = Math.min(.54, gap / 27); B.forEach((id, k) => this.pic('it_' + id, x0 + s * (9 + k * gap), y0 - 28, { sx: z, sy: z })); } } else for (let n = 0; n < w.rules.rounds; n++) { const x = x0 + s * (6 + n * 11), y = y0 - 26, r = (k: number, c: number[]) => g.poly([[x, y + k], [x + k, y], [x, y - k], [x - k, y]], c); r(5.6, INK); r(3.9, f.wins > n ? [1, .8, .3] : [.27, .22, .34]); if (f.wins > n) r(1.6 + Math.sin(this.clock * .1) * .5, [1, .98, .8]); }
+      const ix = x0 + s * (bw + 24.5), iy = y0 - 17, alt = altOf(w, i), dk = w.rules.side?.[i]?.dark, hurt = this.bar[i] > 0, R = 18.5, pl = (t: number, c: number[]) => this.octa(ix, iy, R + t, 5.2 + t * .586, c); pl(3.6, INK); pl(2.5, [.62, .40, .12]); pl(1.9, hurt ? [1, .42, .3] : [.95, .74, .30]); pl(.6, INK); this.icon(f.id, alt, ix, iy, R, i ? -1 : 1, { mix: this.bar[i] > 5 ? [1, 1, 1, .4] : hurt ? [.9, .16, .12, .22] : undefined, tint: dk ? [.36, .3, .56] : undefined });
+      this.text(L.pre[i] + D.name + L.post[i], x0 + s * (bw - 6), y0 - 27, 9.5, '#fff8e6', i); if (w.team) { const Q = w.team[i], ty = y0 - 28; Q.ids.forEach((id, n) => { const x = x0 + s * (9 + n * 18), on = n === Q.at, out = n < Q.at, r = on ? 8.6 : 7.6; g.rect(x - r, ty - r, r * 2, r * 2, INK); g.rect(x - r + .9, ty - r + .9, r * 2 - 1.8, r * 2 - 1.8, on ? [1, .85, .42] : [.45, .4, .5]); g.rect(x - r + 1.8, ty - r + 1.8, r * 2 - 3.6, r * 2 - 3.6, rgb(FIGHTERS[id].color).map((v) => v * (out ? .2 : .55))); this.icon(id, i === 1 && w.team![0].ids.includes(id), x, ty, r - 1.6, s, { tint: out ? [.3, .3, .38] : undefined }); if (out) { const d = r - 2; g.poly([[x - d, ty + d], [x - d + 2, ty + d], [x + d, ty - d], [x + d - 2, ty - d]], [.86, .24, .22]); } }); } else if (w.rules.nth) { if (!i) { const B = Object.keys(L.bag), gap = Math.min(16, (bw - 62) / Math.max(1, B.length)), z = Math.min(.54, gap / 27); B.forEach((id, k) => this.pic('it_' + id, x0 + s * (9 + k * gap), y0 - 28, { sx: z, sy: z })); } } else for (let n = 0; n < w.rules.rounds; n++) { const x = x0 + s * (6 + n * 11), y = y0 - 26, r = (k: number, c: number[]) => g.poly([[x, y + k], [x + k, y], [x, y - k], [x - k, y]], c); r(5.6, INK); r(3.9, f.wins > n ? [1, .8, .3] : [.27, .22, .34]); if (f.wins > n) r(1.6 + Math.sin(this.clock * .1) * .5, [1, .98, .8]); }
       // energy flasks, stamina, assistant
       const low2 = L.touch, gy = (low2 ? top - 47 : -H / 2 + 19 + L.safe[2] * .5) - hide * (low2 ? -90 : 60), ex = low2 ? s * Math.min(bw + 25, 178) : s * (hw - (i ? sr : sl) - 19), full = STYLE[f.id].flask, sh = this.deny[i] > 0 ? Math.sin(this.deny[i] * 1.9) * this.deny[i] * .14 : 0;
       for (let n = 0; n < 3; n++) { const x = ex - s * n * 21 + sh, v = cl((f.qi - n * 100) / 100, 0, 1), U = this.as.meta.ui, e = U.frames[U.names[full]], pk = this.pop[i][n] / 20, k = 1 + Math.sin(pk * Math.PI) * .42, bob = v >= 1 ? Math.sin(this.clock * .08 + n * .9) * .8 : 0; this.pic('f0', x, gy + bob, { sx: k, sy: k }); if (v > 0) { const h = Math.max(1, Math.round(16 * v)) + 2; g.quad(this.as.tex.ui, e[0], e[1] + e[3] - h, e[2], h, x, gy + bob - e[3] * k / 2, e[2] / 2, h, { sx: k, sy: k, ...(v < 1 ? { tint: [.72, .72, .8] } : pk > 0 ? { mix: [1, 1, 1, pk * .8] } : {}) }); } if (pk > 0) { const r = U.frames[U.names.ring], z = .5 + (1 - pk) * .55; g.quad(this.as.tex.ui, r[0], r[1], r[2], r[3], x, gy, r[2] / 2, r[3] / 2, { sx: z, sy: z, a: pk }); } }
       const sx = ex - s * 55, sw = low2 ? 46 : 84; this.lean = gy; const sc = f.tired ? (this.clock % 10 < 5 ? [.95, .32, .3] : [.5, .2, .24]) : [.30, .78, .60]; this.slab(sx + sh + s * -1.5, -s, sw + 3, gy + 4, gy - 5, this.deny[i] % 8 > 3 ? [1, .3, .3] : INK, 1, -.42); this.slab(sx + sh, -s, sw, gy + 2.6, gy - 3.6, [.2, .2, .29], 1, -.42); this.slab(sx + sh, -s, sw * f.sta / 100, gy + 2.6, gy - 3.6, sc, 1, -.42); this.slab(sx + sh, -s, sw * f.sta / 100, gy + 2.6, gy + .8, sc.map((v) => Math.min(1, v + .28)), 1, -.42);
       if (f.help && w.rules) { const A = AIDS[f.help], q = f.aq / AID_MAX, rdy = q >= 1, ap = this.aidPop[i] / 24, k = 1 + Math.sin(ap * Math.PI) * .5 + (rdy ? Math.sin(this.clock * .12) * .03 : 0), ax = sx - s * (sw + (low2 ? 13 : 20)), r = 12, ac = rgb(A.color), oct = (z: number): [number, number][] => [[-.45, 1], [.45, 1], [1, .45], [1, -.45], [.45, -1], [-.45, -1], [-1, -.45], [-1, .45]].map(([a, b]) => [ax + a * z * k, gy + 1 + b * z * k]), pl = (z: number, c: number[], al = 1) => { const o = oct(z); g.poly([o[0], o[1], o[2], o[7]], c, al); g.poly([o[7], o[2], o[3], o[6]], c, al); g.poly([o[6], o[3], o[4], o[5]], c, al); };
-        pl(r + 2.4, INK); pl(r + 1, rdy ? [1, .85, .42] : [.45, .4, .5]); pl(r - .6, rdy ? ac : ac.map((v) => v * .4)); const t = this.icon(f.help), up = Math.round(38 * q), iz = .56 * k; g.quad(t, 1, 1, 38, 38, ax, gy + 1, 19, 19, { sx: iz * -s, sy: iz, tint: [.34, .34, .44] }); if (up > 0) g.quad(t, 1, 39 - up, 38, up, ax, gy + 1 - 19 * iz, 19, up, { sx: iz * -s, sy: iz, mix: ap > 0 ? [1, 1, 1, ap * .7] : f.aid ? [1, 1, 1, .25] : undefined }); if (!rdy) g.rect(ax - 11 * k, gy + 1 - 19 * iz + up * iz, 22 * k, 1, [1, .95, .7], .8);
+        pl(r + 2.4, INK); pl(r + 1, rdy ? [1, .85, .42] : [.45, .4, .5]); pl(r - .6, rdy ? ac : ac.map((v) => v * .4)); const R = 11 * k; this.icon(f.help, false, ax, gy + 1, R, -s, { tint: [.34, .34, .44] }); this.icon(f.help, false, ax, gy + 1, R, -s, { mix: ap > 0 ? [1, 1, 1, ap * .7] : f.aid ? [1, 1, 1, .25] : undefined }, q); if (!rdy) g.rect(ax - R, gy + 1 - R + q * R * 2, R * 2, 1, [1, .95, .7], .8);
         if (!low2 && i === 0 && L.key) { const kx = ax + 13, ky = gy + 13; g.rect(kx - 5.5, ky - 5.5, 11, 11, INK); g.rect(kx - 4.7, ky - 4.7, 9.4, 9.4, rdy ? [1, .85, .42] : [.5, .45, .56]); g.rect(kx - 3.9, ky - 3.9, 7.8, 7.8, [.16, .12, .26]); this.text(L.key.replace('小键盘', ''), kx, ky + .4, 7.5, rdy ? '#ffe688' : '#cfc6da', .5); } }
       if (f.tr) this.text(D.trans.name, sx, gy + (low2 ? -11 : 12), 8, D.color2, i);
       // combo counter: every hit makes it jump
@@ -368,14 +374,14 @@ export class Scene {
     const cy = top - 16 + hide * 70, sec = Math.ceil(w.time / 60), beat = !w.rules.inf && !w.rules.train && sec <= 10 && w.ph === 'fight' ? 1 + ((w.time % 60) / 60) ** 4 * .35 : 1; this.pic('clock', 0, cy, { sx: beat, sy: beat, mix: beat > 1.02 ? [1, .3, .2, .3] : undefined }); if (w.rules.nth) this.num(w.rules.nth, 0, cy + 1, 't', .5, w.rules.nth > 99 ? .75 : 1); else if (w.rules.inf || w.rules.train) this.text('∞', 0, cy - 1, 15, '#5a3a40', .5); else this.num(sec, 0, cy + 1, 't', .5, beat);
     if (this.msg && this.msg.t >= 0) { const m = this.msg, a = out(m.t / 9) * (1 - ease((m.t - m.d + 9) / 9)), n = hw * out(m.t / 12), sk = 10; const band = (y0: number, y1: number, c: number[], al: number) => g.poly([[-n - sk, y1], [n + sk, y1], [n - sk, y0], [-n - sk * 3, y0]], c, al), h = 23 * a; band(30 - h, 30 + h, INK, .7); band(30 + h, 30 + h + 2, [1, .84, .42], 1); band(30 - h - 2, 30 - h, [1, .84, .42], 1); for (let i = 0; i < 6; i++) { const x = ((i * 211 + m.t * (9 + i * 2)) % (W + 200)) - hw - 100; g.rect(x, 30 - h + 5 + i * 7 * a, 40 + i * 9, 1, [1, .9, .6], .35 * a); } this.title(m.s, 30, m.big ? 31 : 24, m.c, m.t, m.d); }
   }
-  private altT: Record<string, Tex> = {}; private altFace(id: string): Tex { if (!this.altT[id]) { const u = this.as.face(id + '_sel', true), i = new Image(); this.altT[id] = this.as.tex.faces; i.onload = () => { const c = document.createElement('canvas'), f = this.as.meta.faces.frames[this.as.meta.faces.names[id + '_sel']]; c.width = this.as.pic.faces.width; c.height = this.as.pic.faces.height; c.getContext('2d')!.drawImage(i, f[0], f[1]); this.altT[id] = this.gl.texture(c); }; i.src = u; } return this.altT[id]; }
   /** A level band across the upper third, clear of the fighters: speed lines, the face, the name of the technique. */
   private cutin(w: World) {
-    const c = this.cut!, g = this.gl, f = w.f[c.i], D = def(f), s = c.i ? -1 : 1, W = this.vw, e = Math.min(ease(c.t / 6), ease((c.d - c.t) / 7)), hh = 35 * e, cy = 50, q = tones(rgb(D.color)); if (e < .02) return;
+    const c = this.cut!, g = this.gl, f = w.f[c.i], D = def(f), s = c.i ? -1 : 1, W = this.vw, e = Math.min(ease(c.t / 6), ease((c.d - c.t) / 7)), hh = 43 * e, cy = 48, q = tones(rgb(D.color)); if (e < .02) return;
     g.rect(-W / 2, cy - hh - 3, W, hh * 2 + 6, [.02, .02, .05]); this.big.pass.draw({ k: 'lines', x: 0, y: cy, w: W / 2 * s, h: hh, t: (c.t % 240) / 240 * 2.2, c0: q[0].map((v) => v * .55), c1: q[1].map((v) => v * .85), seed: 3, px: 1 });
-    for (const d of [-1, 1]) { g.rect(-W / 2, cy + d * (hh + 1.5) - .75, W, 1.5, [1, 1, 1]); }
-    const F = this.as.meta.faces, ff = F.frames[F.names[f.id + '_cut']], z = 1.02, dx = s * (-W / 2 + 90 + (1 - ease(c.t / 9)) * -160 + c.t * .12), wd = STYLE[f.id].wide ?? ff[2], rows = Math.min(ff[3], 78);
-    g.quad(altOf(w, c.i) ? this.altFace(f.id) : this.as.tex.faces, ff[0], ff[1], wd, rows * e, dx, cy - hh, 100, rows * e, { sx: z * s, sy: z, tint: w.rules.side?.[c.i]?.dark ? [.42, .36, .66] : undefined });
-    this.text(c.s, s * (W * .1 + (1 - ease((c.t - 3) / 9)) * 160 - c.t * .2), cy, 29, '#ffffff', .5, e);
+    // the face fills the band from edge to edge; a flat shadow of it lags behind
+    const F = this.as.meta.faces, ff = F.frames[F.names[f.id + '_cut' + (altOf(w, c.i) ? '2' : '')]], z = 86 / ff[3], h = ff[3] * e, x = s * (-W / 2 + 92 + (1 - ease(c.t / 9)) * -190 + c.t * .16), face = (dx: number, o: { mix?: number[]; tint?: number[]; a?: number }) => g.quad(this.as.tex.faces, ff[0], ff[1] + (ff[3] - h) / 2, ff[2], h, x + dx * s, cy, ff[2] / 2, h / 2, { sx: z * s, sy: z, ...o });
+    face(9 + c.t * .1, { mix: [...q[0].map((v) => v * .3), 1], a: .7 }); face(0, { tint: w.rules.side?.[c.i]?.dark ? [.42, .36, .66] : undefined, mix: c.t < 5 ? [1, 1, 1, .8 - c.t * .16] : undefined });
+    for (const d of [-1, 1]) { g.rect(-W / 2, cy + d * (hh + 1.5) - 1, W, 2, [1, 1, 1]); }
+    this.text(c.s, s * (W * .13 + (1 - ease((c.t - 3) / 9)) * 160 - c.t * .2), cy, 29, '#ffffff', .5, e);
   }
 }
