@@ -1,0 +1,33 @@
+name: 检查并更新在线试玩
+# Every change is type-checked, tested and built. A change that reaches main also updates the public page.
+# The page needs one switch by the owner first: Settings > Pages > Build and deployment > Source > GitHub Actions.
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'pages-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with: { path: dist }
+  deploy:
+    needs: build
+    # Skipped until Pages is switched on, so that main does not show a failure before then. Started by hand, it always tries.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.repository.has_pages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.page.outputs.page_url }}' }
+    steps:
+      - id: page
+        uses: actions/deploy-pages@v5
