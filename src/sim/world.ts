@@ -1,11 +1,11 @@
-import { AIDS, FIGHTERS, HELP, MAPS, PROJ, HALF, SPAN } from '../data/fighters.ts';
-import { CHASE, FAR, FEEL as Q, IMPACT, hold, still } from '../data/feel.ts';
+import { AIDS, FIGHTERS, GREAT, HELP, MAPS, PROJ, HALF, SPAN } from '../data/fighters.ts';
+import { CHASE, FAR, FEEL as Q, IMPACT, TIER, TWICE, hold, still } from '../data/feel.ts';
 import { B, BTN, type Fighter, type Hit, type Move, type Proj, type Rules, type Side, type State, type World } from './types.ts';
 
 /** Things that pass through somebody and strike again and again keep their pace, or they would strike less often. */
 const fast = (s: { hit?: { every?: number } }) => (s.hit?.every ? 1.06 : Q.shot);
 const G = Q.g, BUF = 9, JUMP_KEEP = .86;
-export const CAP = 350, CAP_SUP = 500, COMBO_TICKS = 540;
+export const CAPS = TIER.map((t) => t.cap), COMBO_TICKS = 540;
 const sgn = (v: number): 1 | -1 => (v < 0 ? -1 : 1);
 const cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const def = (f: Fighter) => FIGHTERS[f.id];
@@ -14,7 +14,7 @@ export const moveOf = (f: Fighter): Move | null => (f.st === 'move' ? def(f).mov
 export const AID_MAX = 100, AID_RATE = 100 / 780;
 function fighter(i: 0 | 1, id: string, help: string, max = 1000, atk = 1, side: Side = {}): Fighter {
   return { i, id, help, max, atk, side, sip: 0, aq: 60, aid: null, up: false, x: i ? 190 : -190, y: 0, vx: 0, vy: 0, face: i ? -1 : 1, st: 'idle', t: 0, mv: '', an: 'idle', at: 0, hp: max, red: max, qi: 0, sta: 100, stCd: 0, tired: false, jumps: 2, adash: 1, airUse: 0,
-    hs: 0, stun: 0, inv: 0, plat: false, dropT: 0, hits: [], con: 0, next: '', cN: 0, cD: 0, cSup: false, cT: 0, cUse: [], cLast: '', safe: false, hard: false, float: 0, bnc: 0, gface: 0,
+    hs: 0, stun: 0, inv: 0, plat: false, dropT: 0, hits: [], con: 0, next: '', cN: 0, cD: 0, cSup: 0, cS: 0, cT: 0, cUse: [], cLast: '', safe: false, hard: false, float: 0, bnc: 0, gface: 0,
     tr: false, trCd: 0, taken: 0, buf: [0, 0, 0, 0, 0, 0], bdir: [0, 0, 0, 0, 0, 0], held: 0, px: 0, py: 0, mid: 0, techT: 0, ghost: 0, wins: 0, mk: 0, mkT: 0, did: [], deck: [] };
 }
 
@@ -71,7 +71,7 @@ function begin(w: World, f: Fighter, id: string, turn: boolean) {
   const base = id; id = form(w, f, id); const m = def(f).moves[id], o = foe(w, f);
   if (m.punch && f.deck.length < DECK.punch) { f.deck.push(m.punch); w.ev.push({ k: 'card', x: f.x, y: f.y, i: f.i, v: m.punch }); }
   if (turn) { const d = (f.held & B.R ? 1 : 0) - (f.held & B.L ? 1 : 0); if (d && !(sgn(o.x - f.x) === -d && Math.abs(o.x - f.x) < 130)) f.face = d as 1 | -1; else faceTo(f, o); }
-  if (m.cost) { f.qi = Math.max(0, f.qi - m.cost); if (f.tr && f.qi <= 0) endTrans(w, f); w.ev.push({ k: 'super', i: f.i, s: m.name, v: m.cost, r: m.frz ? m.frz[0] + still(m.frz[1] - m.frz[0])[0] : 30 }); }
+  if (m.cost) { foe(w, f).cS = 0; f.qi = Math.max(0, f.qi - m.cost); if (f.tr && f.qi <= 0) endTrans(w, f); w.ev.push({ k: 'super', i: f.i, s: m.name, v: m.cost, r: m.frz ? m.frz[0] + still(m.frz[1] - m.frz[0])[0] : 30 }); }
   if (o.cN === 0) f.did = []; f.did.push(id); if (base !== id) f.did.push(base); if (id === 'awu') f.jumps--;
   f.mv = id; f.hits = (m.hits ?? []).map(() => -9999); f.con = 0; f.next = ''; f.mid++; if (air(f)) f.airUse++;
   set(f, 'move', id); f.vx *= m.air ? .7 : .25; if (m.air && m.cat !== 3) { f.vy = Math.max(f.vy, 1.2); if (!air(f)) { f.y += .01; f.plat = false; } }
@@ -148,7 +148,7 @@ function helpers(w: World) {
 }
 function spawnAt(w: World, f: Fighter, k: string, x: number, y: number, face: 1 | -1, a: number) { const s = PROJ[k]; w.pr.push({ id: w.nid++, k, o: f.i, x, y, vx: (s.vx ?? 0) * fast(s) * face, vy: (s.vy ?? 0) * (s.g ? 1 : fast(s)), face, t: 0, n: 0, last: -9999, a, tx: 0, ty: 0, dead: 0, dmg: s.hit?.dmg ?? 0 }); }
 
-function clearCombo(f: Fighter) { f.cN = f.cD = f.cT = 0; f.cSup = false; f.cUse = []; f.cLast = ''; f.safe = false; f.hard = false; f.bnc = 0; f.float = 0; }
+function clearCombo(f: Fighter) { f.cN = f.cD = f.cT = 0; f.cSup = 0; f.cS = 0; f.cUse = []; f.cLast = ''; f.safe = false; f.hard = false; f.bnc = 0; f.float = 0; }
 
 /** One fighter tick: input buffering is done before this. */
 function act(w: World, f: Fighter) {
@@ -310,19 +310,19 @@ function hurt(w: World, o: Fighter, a: Fighter, h: Hit, dir: number, src: string
   const arm = m && !sup && ((m.arm && o.t >= m.arm[0] && o.t <= m.arm[1]) || (o.tr && def(o).trans.kind === 'armor' && o.trCd <= 0));
   if (arm) { if (!(m!.arm && o.t >= m!.arm[0] && o.t <= m!.arm[1])) o.trCd = def(o).trans.cd; const d = Math.round(h.dmg * .5 * might); o.hp = Math.max(1, o.hp - d); o.taken += d; o.hs = 4; w.ev.push({ k: 'armor', x, y, i: o.i, v: d }); return 3; }
   const fresh = !(o.st === 'hurt' || o.st === 'fly' || o.st === 'bounce' || o.st === 'stun'), counter = !!m && fresh; if (fresh) clearCombo(o);
-  o.cN++; if (sup) o.cSup = true; const rep = o.cUse.filter((s) => s === src).length, stale = src !== o.cLast ? rep : 0; if (src !== o.cLast) { o.cUse.push(src); o.cLast = src; }
+  const tier = sup ? (src === 'si' || GREAT.has(src) ? 2 : 1) : 0, T = TIER[tier]; if (sup && !o.cS) o.cS = Math.max(T.floor, 1 - T.drop * o.cN) * (o.cSup ? TWICE : 1); if (tier > o.cSup) o.cSup = tier; o.cN++; const rep = o.cUse.filter((s) => s === src).length, stale = src !== o.cLast ? rep : 0; if (src !== o.cLast) { o.cUse.push(src); o.cLast = src; }
   const A = def(a), tip = !!h.tip && (kind(a, 'lever') || Math.abs(o.x - a.x) >= h.tip); if (tip) w.ev.push({ k: 'tip', x, y, i: o.i });
   const plus = (A.marks ? 1 + A.marks[2] * o.mk : 1) * (tip ? 1.35 : 1) * (m0?.air && kind(a, 'wing') ? 1.15 : 1), burn = h.burn ? h.burn * o.mk : 0;
-  const scale = Math.max(sup ? .5 : .3, 1 - .055 * (o.cN - 1)) * (stale ? .5 : 1) * (counter ? 1.12 : 1), cap = o.cSup ? CAP_SUP : CAP;
+  const scale = (sup ? o.cS : Math.max(T.floor, 1 - T.drop * (o.cN - 1)) * (stale ? .5 : 1)) * (counter ? 1.12 : 1), cap = CAPS[o.cSup];
   const d = Math.max(1, Math.min(Math.round((h.dmg * plus + burn) * scale * might), Math.max(1, cap - o.cD))); o.cD += d; o.hp = Math.max(0, o.hp - d); o.taken += d;
   if (h.burn && o.mk) { o.mk = 0; w.ev.push({ k: 'mark', i: o.i, v: 0 }); }
   else if (A.marks && (h.mark || (kind(a, 'mark') && m0 && m0.cat < 2))) { o.mk = Math.min(A.marks[0], o.mk + (h.mark ?? 1)); o.mkT = A.marks[1]; w.ev.push({ k: 'mark', x, y, i: o.i, v: o.mk }); }
   if (def(o).marks && a.mk > 0 && fresh && !kind(o, 'mark')) { a.mk--; w.ev.push({ k: 'mark', i: a.i, v: a.mk }); }
   if (a.side.leech && a.hp > 0) { a.sip += d * a.side.leech; const q = Math.floor(a.sip); a.sip -= q; a.hp = Math.min(a.max, a.hp + q); a.red = Math.max(a.red, a.hp); }
-  a.qi = gain(w, a, sup ? 0 : d * .4); o.qi = gain(w, o, d * .19);
+  a.qi = gain(w, a, sup ? 0 : d * .4); o.qi = gain(w, o, d * (sup ? .1 : .19));
   const kd = o.cD >= cap || o.cN >= 34 || o.cT >= COMBO_TICKS, dec = Math.max(.5, 1 - .022 * o.cN) * (stale ? .7 : 1), up = air(o) || h.fly || o.hp <= 0 || kd;
   // Blows that lead into the next one of the same technique keep the victim within its reach; only the last throws far.
-  const q0 = PROJ[src], more = proj ? !!q0 && h.lv !== 'B' && (!!q0.sup || !!h.every) : !!m0 && src !== 'burst' && ((!!h.every && h.t[1] >= a.t + h.every) || !!m0.hits?.some((q) => q !== h && q.t[0] > a.t) || (m0.cat === 3 && !!m0.spawn?.length)), push = more ? 1 : Q.push, lift = more ? (!proj && a.vy > 2 ? Q.rise : 1.04) : Q.lift;
+  const q0 = PROJ[src], more = proj ? !!q0 && h.lv !== 'B' && (!!q0.sup || !!h.every) : !!m0 && src !== 'burst' && ((!!h.every && h.t[1] >= a.t + h.every) || !!m0.hits?.some((q) => q !== h && q.t[0] > a.t) || (m0.cat === 3 && !!(m0.spawn?.length || m0.crash))), push = more ? 1 : Q.push, lift = more ? (!proj && a.vy > 2 ? Q.rise : 1.04) : Q.lift;
   o.hs = hold(h) + (tip ? 4 : 0); const n = !more && !(m0?.grab && m0.hits![m0.hits!.length - 1] !== h) ? (h.lv === 'B' ? (sup ? IMPACT.sup : IMPACT.B) : h.lv === 'H' || tip ? IMPACT.H : m0 && m0.cat > 0 && !proj ? IMPACT.S : 0) : 0;
   if (n) { const v = Math.round((n + (counter ? 3 : 0)) * (w.t - w.impAt < IMPACT.gap ? IMPACT.again : 1) * (proj ? .75 : 1)); w.imp = Math.max(w.imp, v); w.impAt = w.t + w.imp; o.hs = proj ? Math.max(IMPACT.rest, Math.round(hold(h) * .4)) : IMPACT.rest; w.ev.push({ k: 'imp', x, y, i: o.i, f: dir, v, s: h.lv, d: sup ? 1 : 0 }); }
   o.mv = ''; o.face = -dir as 1 | -1; if (!up && dir === 0) faceTo(o, a);
@@ -337,7 +337,7 @@ function hurt(w: World, o: Fighter, a: Fighter, h: Hit, dir: number, src: string
   } else { o.vx = dir * h.kb[0] * push; o.stun = Math.max(9, Math.round(h.stun * dec)); if (h.bind) { o.stun = Math.max(o.stun, 24); } set(o, 'hurt', o.cN % 2 ? 'hurt' : 'hurt2'); wall(w, o, a, proj, dir); }
   // A technique that runs on while it strikes takes its victim along.
   if (more && !proj && m0?.mot && Math.abs(a.vx) > 4 && sgn(a.vx) === dir && Math.abs(o.vx) < Math.abs(a.vx)) o.vx = a.vx * 1.02;
-  w.ev.push({ k: 'hit', x, y, s: tip && h.lv !== 'B' ? 'H' : h.lv, v: d, f: dir, i: o.i, d: counter ? 1 : 0, r: hold(h) }); if (o.hp <= 0) w.ev.push({ k: 'last', x, y, i: o.i });
+  w.ev.push({ k: 'hit', x, y, s: tip && h.lv !== 'B' ? 'H' : h.lv, u: tier, v: d, f: dir, i: o.i, d: counter ? 1 : 0, r: hold(h) }); if (o.hp <= 0) w.ev.push({ k: 'last', x, y, i: o.i });
   return 1;
 }
 /** Cosine from a short series, so every machine gets the same bits. */
@@ -359,11 +359,14 @@ function physics(w: World, f: Fighter) {
   const e = HALF - 12; if (f.x < -e || f.x > e) { f.x = cl(f.x, -e, e); if (f.st === 'fly' && Math.abs(f.vx) > 7) { f.vx *= -.45; w.ev.push({ k: 'wallhit', x: f.x, y: f.y + 40 }); } }
 }
 
+/** Whoever is caught in a special stays caught until its last blow. */
+const caught = (w: World, f: Fighter) => f.cS > 0 && (moveOf(foe(w, f))?.cat === 3 || w.pr.some((p) => p.o !== f.i && !p.dead && PROJ[p.k].sup));
+
 function land(w: World, f: Fighter, plat: boolean) {
   const v = -f.vy; f.vy = 0; f.plat = plat;
   if (f.st === 'fly') {
     if (f.techT > 0 && !f.hard && !f.tired && f.hp > 0) { const d = (f.held & B.R ? 1 : 0) - (f.held & B.L ? 1 : 0); useSta(f, 25); clearCombo(f); set(f, 'tech'); f.inv = 22; f.vx = (d || -f.face) * 5.4; w.ev.push({ k: 'tech', x: f.x, y: f.y, i: f.i }); return; }
-    w.ev.push({ k: 'floor', x: f.x, y: f.y, v }); if (f.bnc < 1) { f.bnc++; f.vy = v > 12.5 ? 7 : 3.4; f.y += .01; f.plat = false; f.vx *= .55; set(f, 'bounce'); f.inv = f.safe || v <= 12.5 ? 60 : 0; return; }
+    w.ev.push({ k: 'floor', x: f.x, y: f.y, v }); if (f.bnc < 1) { f.bnc++; f.vy = v > 12.5 ? 7 : 3.4; f.y += .01; f.plat = false; f.vx *= .55; set(f, 'bounce'); f.inv = f.safe || (v <= 12.5 && !caught(w, f)) ? 60 : 0; return; }
     set(f, 'lie'); f.inv = 60; return;
   }
   if (f.st === 'bounce') { set(f, 'lie'); f.inv = 60; w.ev.push({ k: 'floor', x: f.x, y: f.y, v: 2 }); return; }

@@ -5,9 +5,10 @@ import { ladder, talk, ENDING, LEGS } from '../src/data/story.ts';
 import { BREATH, ITEM, ITEMS, REST, begin, foe as rival, kit, most, offer, pack, rules, valid, won } from '../src/data/survival.ts';
 import { leg, TEAMS } from './ladder.mjs';
 import { trip } from './survive.mjs';
-import { hash, CAP, CAP_SUP } from '../src/sim/world.ts';
+import { hash, CAPS } from '../src/sim/world.ts';
 import { B, arena, run, create, step } from './lab.mjs';
 import { game } from './balance.mjs';
+import { might, play, table } from './damage.mjs';
 let n = 0; const bad = []; const ok = (c, m) => { n++; if (!c) bad.push(m); };
 const { J, K, U, D, L, R, DASH, SK, SP, AS } = B, load = (f) => JSON.parse(readFileSync(new URL('../src/assets/' + f, import.meta.url))), atlas = load('atlas.json'), clips = load('clips.json');
 const BIG = new Set([...readFileSync(new URL('../src/render/moves.ts', import.meta.url), 'utf8').split('BIGFX')[1].matchAll(/([a-zA-Z]+)(?:\(a\) \{|: thing\()/g)].map((m) => m[1]));
@@ -163,12 +164,12 @@ for (const h of Object.keys(AIDS)) { // assistants: O calls one, it hits, leaves
   }
   for (const a of IDS) { ok(ENDING[a]?.length > 20, `${a}: 缺少通关文字`); for (const b of IDS) { const t = talk(a, b); ok(t.length === 2 && t.every((q) => q.s && FIGHTERS[q.id]), `${a} 对 ${b}: 缺少对话`); } }
 }
-let maxC = 0, maxS = 0;
+let maxC = 0, maxS = 0, maxG = 0;
 { // random play and strong AI never break the damage caps or freeze
   let s = 11; const r = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296, B9 = [J, J, J, K, DASH, SK, SP, U | J, D | J, U | SK, D | SK, U | SP, D | SP, DASH | R, DASH | L];
-  for (let g = 0; g < 60; g++) { const w = create(IDS[g % IDS.length], IDS[(g >> 1) % IDS.length], { rounds: 2, time: 60, inf: true }); let h = [0, 0], long = 0; for (let t = 0; t < 4000; t++) { if (t % 3 === 0) h = [r() < .5 ? B9[Math.floor(r() * B9.length)] : r() < .5 ? R : 0, 0]; step(w, h[0], 0); const f = w.f[1]; if (f.cSup) maxS = Math.max(maxS, f.cD); else maxC = Math.max(maxC, f.cD); long = Math.max(long, f.cT); if (f.hp < 400) f.hp = 1000; } ok(long < 900, `连段超过 15 秒 ${long}`); }
-  for (let i = 0; i < 40; i++) { const g = game(IDS[i % IDS.length], IDS[(i + 1 + (i >> 3)) % IDS.length], i % 4, i + 900); ok(g.win >= 0, `第 ${i} 局没有结束`); maxC = Math.max(maxC, g.maxC); maxS = Math.max(maxS, g.maxS); }
-  ok(maxC <= CAP + 40 && maxS <= CAP_SUP + 40, `伤害上限被突破 ${maxC}/${maxS}`);
+  for (let g = 0; g < 60; g++) { const w = create(IDS[g % IDS.length], IDS[(g >> 1) % IDS.length], { rounds: 2, time: 60, inf: true }); let h = [0, 0], long = 0; for (let t = 0; t < 4000; t++) { if (t % 3 === 0) h = [r() < .5 ? B9[Math.floor(r() * B9.length)] : r() < .5 ? R : 0, 0]; step(w, h[0], 0); const f = w.f[1]; if (f.cSup > 1) maxG = Math.max(maxG, f.cD); else if (f.cSup) maxS = Math.max(maxS, f.cD); else maxC = Math.max(maxC, f.cD); long = Math.max(long, f.cT); if (f.hp < 400) f.hp = 1000; } ok(long < 900, `连段超过 15 秒 ${long}`); }
+  for (let i = 0; i < 40; i++) { const g = game(IDS[i % IDS.length], IDS[(i + 1 + (i >> 3)) % IDS.length], i % 4, i + 900); ok(g.win >= 0, `第 ${i} 局没有结束`); maxC = Math.max(maxC, g.maxC); maxS = Math.max(maxS, g.maxS); maxG = Math.max(maxG, g.maxG); }
+  ok(maxC <= CAPS[0] + 40 && maxS <= CAPS[1] + 40 && maxG <= CAPS[2] + 40, `伤害上限被突破 ${maxC}/${maxS}/${maxG}`);
 }
 // What the computer prefers, in general and against one opponent, has to name choices it really has.
 for (const id of IDS) {
@@ -208,7 +209,7 @@ for (const id of IDS) for (const seed of [1, 77, 123456789, 2147483646]) {
 {
   const CH = 6, chain = (id, plan, gap = 46) => { const w = arena(id, id === 'newton' ? 'anning' : 'newton', gap); w.f[0].qi = 300; let i = 0, wait = 0, con = true, seen = []; for (let t = 0; t < 420; t++) { const f = w.f[0]; let b = 0; if (i < plan.length && wait <= 0 && (plan[i][1] === 'dash' ? f.st === 'dash' && f.t >= 4 : plan[i][1] === 'shot' ? f.st === 'move' && f.t >= CH + (FIGHTERS[id].moves[f.mv]?.spawn?.at(-1)[0] ?? 99) : con)) { b = plan[i++][0]; wait = 4; con = false; } step(w, b, 0); wait--; if (w.ev.some((e) => e.k === 'hit' && e.i === 1)) con = true; const now = f.st === 'dash' ? '冲' : f.st === 'move' ? f.mv : ''; if (now && now !== seen.at(-1)) seen.push(now); } return { s: seen.join('>'), w }; };
   for (const id of IDS) {
-    const want = (n, plan, re, gap) => { const { s, w } = chain(id, plan, gap); ok(re.test(s), `${id}: ${n} 没有连上 ${s}`); ok(w.f[1].hp < 1000 && w.f[1].hp >= 500, `${id}: ${n} 伤害 ${1000 - w.f[1].hp}`); };
+    const want = (n, plan, re, gap) => { const { s, w } = chain(id, plan, gap); ok(re.test(s), `${id}: ${n} 没有连上 ${s}`); ok(w.f[1].hp < 1000 && w.f[1].hp >= 1000 - CAPS[w.f[1].cSup || (/S\+I/.test(n) ? 2 : 1)], `${id}: ${n} 伤害 ${1000 - w.f[1].hp}`); };
     want('J J W+J', [[J], [J], [U | J]], /^j1>j2>wj/); want('J J J S+U', [[J], [J], [J], [D | SK]], /^j1>j2>j3>su/); want('J J W+J W+U', [[J], [J], [U | J], [U | SK]], /^j1>j2>wj>wu/); want('W+J W+J', [[U | J], [U | J]], /^wj>wj2/);
     want('J J J 冲 S+I', [[J], [J], [J], [DASH | R], [D | SP, 'dash']], /^j1>j2>j3>冲>si/); want('J J 冲 J J', [[J], [J], [DASH | R], [J, 'dash'], [J]], /^j1>j2>冲>j1>j2/);
     const u = chain(id, [[SK], [DASH | R, 'shot']], 300).s; ok(FIGHTERS[id].moves.u.spawn ? /^u\w*>冲/.test(u) : true, `${id}: 远攻出手后应当能冲上去 ${u}`);
@@ -217,8 +218,15 @@ for (const id of IDS) for (const seed of [1, 77, 123456789, 2147483646]) {
 }
 // A blow that ends a technique and strikes forward carries its target a long way.
 { let far = 0, all = 0; for (const id of IDS) for (const k of ['sj2', 'u2', 'su2']) { const m = FIGHTERS[id].moves[k], h = m?.hits?.at(-1); if (!h || m.air || !(h.lv === 'H' || h.lv === 'B') || h.kb[0] < 3 || h.kb[1] <= 0 || h.kb[1] >= 8) continue; const w = arena(id, id === 'newton' ? 'anning' : 'newton', 60), f = w.f[0]; Object.assign(f, { st: 'move', mv: k, an: k, t: 0, at: 0, con: 0, hits: m.hits.map(() => -9999) }); w.f[1].x = f.x + 60; const x0 = w.f[1].x; run(w, 110); if (w.f[1].hp < 1000) { all++; if (Math.abs(w.f[1].x - x0) > 130) far++; } } ok(all >= 5 && far >= all * .8, `收尾重击应当打得远 ${far}/${all}`); }
+// Damage goes up in clear steps for all twelve: a whole string, a technique, a special for one bottle, the great special for three; and a special ends on its heaviest blow.
+{ const all = []; for (const id of IDS) { const T = table(id), one = [T.i.d, T.wi.d, T.ai.d], plain = Math.max(T.JJJJ.d, T.air.d), skill = Math.max(...['sj', 'wj', 'u', 'wu', 'su', 'au', 'asj'].map((k) => T[k]?.d ?? 0)); all.push(T); { const S = JSON.parse(readFileSync(new URL('../src/data/might.json', import.meta.url)))[id]; ok(JSON.stringify(S) === JSON.stringify(might(id, T)), `${id}: 出招表里的伤害过期，先运行 tools/damage.mjs -w`); }
+    ok(T.JJJJ.d >= 95 && T.JJJJ.d <= 165, `${id}: 一套普攻伤害 ${T.JJJJ.d}`); ok(skill <= 95, `${id}: 单个技能伤害过高 ${skill}`); for (const k of ['Tu', 'Twj', 'Tsj']) ok(T[k].d >= 60 && T[k].d <= 160, `${id}.${k}: 变身招伤害 ${T[k].d}`);
+    for (const [n, d] of [['I', one[0]], ['W+I', one[1]], ['空中 I', one[2]]]) ok(d >= 150 && d <= 270 && d >= plain * 1.1 && d >= skill * 1.8, `${id}: ${n} 伤害 ${d}，普攻一套 ${plain}，技能 ${skill}`);
+    ok(T.si.d >= 350 && T.si.d <= 480 && T.si.d >= Math.max(...one) * 1.55, `${id}: S+I 伤害 ${T.si.d}，一格气 ${one}`); ok(T.jjjsi.d >= T.jjji.d * 1.5 && T.jjjsi.d >= T.jjjwi.d * 1.5, `${id}: 连招接 S+I ${T.jjjsi.d}，接 I ${T.jjji.d}`); ok(Math.min(T.jjji.d, T.jjjwi.d) >= T.JJJJ.d * 1.5, `${id}: 连招接必杀 ${T.jjji.d}/${T.jjjwi.d}，普攻打完 ${T.JJJJ.d}`);
+    const top = Math.max(...T.si.blows.map((b) => b[0])); ok(top >= T.si.d * .5, `${id}: S+I 收尾一击太轻 ${top}/${T.si.d}`); for (const gap of [50, 110, 170, 260]) { const r = play(id, [D | SP], { gap }); ok(r.d >= T.si.d * .85, `${id}: 相隔 ${gap} 时 S+I 只有 ${r.d}`); } }
+  for (const k of ['i', 'wi', 'ai', 'si']) { const v = all.map((t) => t[k].d); ok(Math.max(...v) <= Math.min(...v) * 1.35, `十二人的 ${k} 伤害差距过大 ${v}`); } }
 // Every technique brings its own large thing, and nobody borrows a pose from another move.
 { const SETS = (await import('../src/data/combos/sets.ts')).SETS; for (const id of IDS) { ok(Object.keys(SETS[id]).length >= 7, `${id}: 大道具太少 ${Object.keys(SETS[id]).length}`); for (const k in SETS[id]) for (const b of SETS[id][k]) { ok(FIGHTERS[id].moves[k] && b[0] >= 2 && b[0] < FIGHTERS[id].moves[k].n, `${id}.${k}: 道具时间不合理`); ok(b[4] <= 190, `${id}.${k}: 道具过大 ${b[4]}`); } }
   const T = load('../../art/moves.json'); for (const id of IDS) for (const [k, m] of Object.entries(FIGHTERS[id].moves)) ok(T[id]?.[k]?.n === m.n && JSON.stringify(T[id][k].hits) === JSON.stringify((m.hits ?? []).map((h) => [h.t[0], h.t[1], h.every ?? 0])), `${id}.${k}: 动作时间表过期，先运行 tools/moves.mjs 再运行 art/clips.py`); }
 if (bad.length) { console.error(`✗ ${bad.length}/${n} 项失败`); bad.forEach((m) => console.error('  - ' + m)); process.exit(1); }
-console.log(`✓ 战斗测试 ${n} 项通过；随机与 AI 对局最大连段 ${maxC}，含必杀 ${maxS}`);
+console.log(`✓ 战斗测试 ${n} 项通过；随机与 AI 对局最大连段 ${maxC}，一格气必杀 ${maxS}，S+I ${maxG}`);

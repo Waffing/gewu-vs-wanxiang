@@ -1,7 +1,7 @@
 import { CHASE } from '../data/feel.ts';
 import { FIGHTERS, PROJ } from '../data/fighters.ts';
 import { B, type Pick, type World } from '../sim/types.ts';
-import { AID_MAX, moveOf } from '../sim/world.ts';
+import { AID_MAX, CAPS, moveOf } from '../sim/world.ts';
 
 /** Computer opponent. It only produces button presses, so it plays by the same rules as a person. */
 export interface Ai { lv: number; seed: number; q: [number, number][]; seen: number; wait: number; guard: number; hold: number; mood: number; last: number; out: number }
@@ -38,7 +38,7 @@ function decide(a: Ai, w: World, i: 0 | 1): number {
   if (a.q.length) { const q = a.q[0]; if (--q[1] <= 0) a.q.shift(); return q[0]; }
   const p = P[a.lv], f = w.f[i], o = w.f[1 - i], fwd = o.x >= f.x ? B.R : B.L, back = fwd === B.R ? B.L : B.R, dx = Math.abs(o.x - f.x), dy = o.y - f.y, T = FIGHTERS[f.id].ai, free = f.tr && FIGHTERS[f.id].trans.kind === 'free';
   // Some stretches of a match are spent saving up for the strongest technique or for a transformation.
-  const saving = a.lv > 0 && !f.tr && ((w.round * 5 + i * 3 + (f.mid >> 5)) & 3) < 1;
+  const saving = a.lv > 0 && !f.tr && ((w.round * 5 + i * 3 + (f.mid >> 5)) & 3) < 2;
   const ground = f.y <= 0 || f.plat, heavy = !!T.heavy, press = (k: string, far = 1) => act(a, k, fwd, back, far), mine = T.trap && w.pr.find((q) => q.o === i && !q.dead && q.k === T.trap![0]);
   const kite = mine && PROJ[mine.k].kite, over = mine ? Math.abs(o.x + o.vx * (kite ? 12 : 0) - mine.x) : 999;
   if (a.wait > 0) a.wait--; if (a.guard > 0) { a.guard--; return B.D | (rnd(a) < .004 * a.lv && f.qi >= 50 && dx < 300 ? B.DASH : 0); }
@@ -57,7 +57,7 @@ function decide(a: Ai, w: World, i: 0 | 1): number {
     // Run in behind a shot that is already on its way.
     if (!f.con && ground && !kite && m.cat === 2 && !m.trade && m.spawn && plan < p.combo * 30 && dx > 120 && dx < 330 && f.sta > 62 && o.inv <= 0 && f.t >= m.spawn[m.spawn.length - 1][0] + CHASE) return B.DASH | fwd;
     if (!f.con || f.t < (m.cancel ?? 99) - 2 || rnd(a) > .7) return 0; const go = rnd(a) < p.combo - (a.lv === 3 && !heavy ? .1 : 0); if (!go) { a.q.push([0, 14]); return 0; }
-    const hit = f.con === 1, room = (o.cSup ? 500 : 350) - o.cD, id = plain(f.mv), key = T.sup[id] ?? SUPER[id], sup = !!key && f.qi >= 100 && hit && room > 60 && rnd(a) < p.super * (f.qi < 300 && saving ? .08 : 1);
+    const hit = f.con === 1, room = CAPS[o.cSup] - o.cD, more = CAPS[Math.max(1, o.cSup)] - o.cD, id = plain(f.mv), key = T.sup[id] ?? SUPER[id], sup = !!key && f.qi >= 100 && hit && more > 60 && rnd(a) < p.super * (f.qi < 300 && saving ? .08 : 1);
     if (!hit) { if (m.chain && rnd(a) < .55) return B.J; if (m.cat < 2 && rnd(a) < .3) return B.SK; a.q.push([B.D, 14]); return 0; }
     if (kite && hit && over < T.trap![2] && room > 60 && !m.swap && rnd(a) < .35 + .1 * a.lv) return press(T.trap![1]); if (sup && (ground || rnd(a) < .4)) return press(ground && f.qi >= 300 && rnd(a) < .7 ? 'SI' : key); const r = OWN.has(id) ? NEXT[id] : T.route[id] ?? NEXT[id]; if (!r) return 0; const k = pick(a, r); if (k.includes('L') && f.sta < 40 && !free) return 0; if ((id === 'au' || k === 'FK') && !ground && f.jumps <= 0) return 0; return press(k === 'SJ' && ground && FIGHTERS[f.id].moves.sj.ctr ? 'SJ J' : k);
   }

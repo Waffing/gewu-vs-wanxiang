@@ -20,7 +20,7 @@ const orb = (R: number, c: Pair): Look => ({ draw(s, p) { V(s, 'beam', p.x - p.v
 const quake = (c: Pair): Look => ({ draw(s, p, _w, life) { const f = dir(p); V(s, 'wave', p.x, p.y + 26, 64 * f, 32, .25 + p.t / life * .5, c); s.pic2('quakeW', fl(p.t / 3) % s.count('quakeW'), p.x, p.y, { sx: f * 1.6, sy: 1.7, a: fade(p, life, 1, 8) }); if (s.clock % 4 === 0) s.big.add('rocks', p.x - f * 10, p.y + 22, 30, 24, 22, c); } });
 
 export const SHOT2: Record<string, Look> = {
-  crash: boom(66, 22), crash2: boom(100, 36), arc: blade(46, ROSE), arcU: blade(46, PALE), arcV: blade(46, LEAF), gustA: blade(54, PALE),
+  meteor: boom(142, 48), crash: boom(66, 22), crash2: boom(100, 36), arc: blade(46, ROSE), arcU: blade(46, PALE), arcV: blade(46, LEAF), gustA: blade(54, PALE),
   wellB: { draw(s, p, w, life) { const t = p.t / life; V(s, 'hole', p.x, p.y, 120, 120, .4 + t * .6, own(p, w), { a: 1 - t }); V(s, 'boom', p.x, p.y, 128, 118, t, own(p, w)); V(s, 'ring', p.x, p.y, 190, 160, t * 1.2, own(p, w)); if (p.t === 1) s.shake = 13; } },
   well: { back: true, draw(s, p, w, life) { V(s, 'hole', p.x, p.y, 104, 104, stay(p, life, 10, 10, .2, .8), own(p, w)); } }, orb: { pop: ['spark', 3], draw(s, p, w) { V(s, 'orb', p.x, p.y, 24, 24, .2 + (p.t % 100) / 170, own(p, w)); if (s.clock % 4 === 0) s.add('spark', p.x, p.y, 2); } },
   appleA: sprite('apple', 9, 1.7, { r: .16, pop: ['leaf', 5] }), appleB: sprite('apple', 9, 1.7, { r: .16, pop: ['leaf', 5] }), appleC: sprite('apple', 9, 1.7, { r: .16, pop: ['leaf', 5] }), globeN: orb(56, MATTER.newton),
