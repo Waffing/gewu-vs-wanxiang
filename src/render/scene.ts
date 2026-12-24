@@ -379,7 +379,7 @@ export class Scene {
     const c = this.cut!, g = this.gl, f = w.f[c.i], D = def(f), s = c.i ? -1 : 1, W = this.vw, e = Math.min(ease(c.t / 6), ease((c.d - c.t) / 7)), hh = 43 * e, cy = 48, q = tones(rgb(D.color)); if (e < .02) return;
     g.rect(-W / 2, cy - hh - 3, W, hh * 2 + 6, [.02, .02, .05]); this.big.pass.draw({ k: 'lines', x: 0, y: cy, w: W / 2 * s, h: hh, t: (c.t % 240) / 240 * 2.2, c0: q[0].map((v) => v * .55), c1: q[1].map((v) => v * .85), seed: 3, px: 1 });
     // the face fills the band from edge to edge; a flat shadow of it lags behind
-    const F = this.as.meta.faces, ff = F.frames[F.names[f.id + '_cut' + (altOf(w, c.i) ? '2' : '')]], z = 86 / ff[3], h = ff[3] * e, x = s * (-W / 2 + 92 + (1 - ease(c.t / 9)) * -190 + c.t * .16), face = (dx: number, o: { mix?: number[]; tint?: number[]; a?: number }) => g.quad(this.as.tex.faces, ff[0], ff[1] + (ff[3] - h) / 2, ff[2], h, x + dx * s, cy, ff[2] / 2, h / 2, { sx: z * s, sy: z, ...o });
+    const F = this.as.meta.faces, ff = F.frames[F.names[f.id + '_cut' + (altOf(w, c.i) ? '2' : '')]], z = 86 / ff[3], h = ff[3] * e, x = s * (-W / 2 + 74 + (1 - ease(c.t / 9)) * -190 + c.t * .16), face = (dx: number, o: { mix?: number[]; tint?: number[]; a?: number }) => g.quad(this.as.tex.faces, ff[0], ff[1] + (ff[3] - h) / 2, ff[2], h, x + dx * s, cy, ff[2] / 2, h / 2, { sx: z * s, sy: z, ...o });
     face(9 + c.t * .1, { mix: [...q[0].map((v) => v * .3), 1], a: .7 }); face(0, { tint: w.rules.side?.[c.i]?.dark ? [.42, .36, .66] : undefined, mix: c.t < 5 ? [1, 1, 1, .8 - c.t * .16] : undefined });
     for (const d of [-1, 1]) { g.rect(-W / 2, cy + d * (hh + 1.5) - 1, W, 2, [1, 1, 1]); }
     this.text(c.s, s * (W * .13 + (1 - ease((c.t - 3) / 9)) * 160 - c.t * .2), cy, 29, '#ffffff', .5, e);

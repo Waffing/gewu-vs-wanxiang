@@ -228,5 +228,10 @@ for (const id of IDS) for (const seed of [1, 77, 123456789, 2147483646]) {
 // Every technique brings its own large thing, and nobody borrows a pose from another move.
 { const SETS = (await import('../src/data/combos/sets.ts')).SETS; for (const id of IDS) { ok(Object.keys(SETS[id]).length >= 7, `${id}: 大道具太少 ${Object.keys(SETS[id]).length}`); for (const k in SETS[id]) for (const b of SETS[id][k]) { ok(FIGHTERS[id].moves[k] && b[0] >= 2 && b[0] < FIGHTERS[id].moves[k].n, `${id}.${k}: 道具时间不合理`); ok(b[4] <= 190, `${id}.${k}: 道具过大 ${b[4]}`); } }
   const T = load('../../art/moves.json'); for (const id of IDS) for (const [k, m] of Object.entries(FIGHTERS[id].moves)) ok(T[id]?.[k]?.n === m.n && JSON.stringify(T[id][k].hits) === JSON.stringify((m.hits ?? []).map((h) => [h.t[0], h.t[1], h.every ?? 0])), `${id}.${k}: 动作时间表过期，先运行 tools/moves.mjs 再运行 art/clips.py`); }
+// Everybody can be drawn: each fighter in every move and state, each aid at rest, in both sets of colours, and never blank.
+{ const { Actor } = await import('../src/render/body/actor.ts'), { MODELS } = await import('../src/render/body/chars.ts');
+  for (const id of Object.keys(MODELS)) for (const alt of [false, true]) { const F = FIGHTERS[id], a = new Actor(id, alt);
+    for (const an of ['idle', ...(F ? ['run', 'hurt', 'guard', ...Object.keys(F.moves)] : [])]) { const m = F?.moves[an], b = { id, x: 0, y: 0, vx: 0, vy: 0, face: 1, st: m ? 'move' : an, an, at: 0, hs: 0 }; let px = -1, err = '';
+      try { for (let i = 0; i < (m ? Math.min(m.n, 24) : 8); i++) { b.at++; a.tick(b); } a.draw(); px = 0; for (let i = 3; i < a.r.bytes.length; i += 4) if (a.r.bytes[i]) px++; } catch (e) { err = e.message; } ok(px > 900, `${id}.${an}${alt ? '（第二配色）' : ''}: 画不出来 ${err || px}`); } } }
 if (bad.length) { console.error(`✗ ${bad.length}/${n} 项失败`); bad.forEach((m) => console.error('  - ' + m)); process.exit(1); }
 console.log(`✓ 战斗测试 ${n} 项通过；随机与 AI 对局最大连段 ${maxC}，一格气必杀 ${maxS}，S+I ${maxG}`);

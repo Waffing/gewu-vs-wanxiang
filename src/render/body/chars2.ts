@@ -30,17 +30,16 @@ const HP: Pal = [Z3, [[12, 58, 64], [22, 104, 104], [72, 172, 156]], [[196, 132,
 export const zhangheng: Model = {
   size: 1.066, hk: .94, dim: { ...DIM, spine: 21, neck: 18.4, shw: 9, hipw: 4.4 }, ...skin(HP, 'ckshcmclkcg', { 1: [[60, 40, 92], [100, 70, 146], [160, 124, 208]], 9: [[34, 22, 58], [56, 38, 88], [88, 66, 124]], 8: [[24, 92, 96], [44, 146, 140], [120, 214, 192]] }), tcol: 'o', weapon: true,
   face: { w: 7.4, h: 8.7, iris: [44, 34, 40], eye: 'narrow', y: 4, age: 0 },
-  rings: [coat({ r1: 7.2, r2: 8.2, ang: ALL, seg: 6, len: 6.8, flare: .32, closed: true, m: 1, trim: 4 }), coat({ r1: 8, r2: 7.6, drop: -4, ang: [-20, 4, 28], seg: 6, len: 5.4, flare: .34, m: 8, back: 8, trim: 5 })],
+  rings: [coat({ r1: 7.2, r2: 8.2, ang: ALL, seg: 6, len: 6.8, flare: .32, closed: true, m: 1, trim: 4 })],
   strands: [[[4.8, -8, 2.4], [-90, 0, 0], 5, 3.2, 1.6, .6, .18, 3], [[3.4, -4.2, 6.6], [-118, 16, .05], 4, 2.7, .9, .5, .26, 3], [[7, -4.2, 3], [-58, -14, 0], 4, 2.7, .9, .5, .26, 3], [[-6, 2, 3], [232, 8, .02], 8, 4.2, 3.2, 1.4, .09, 3], [[-6.6, 0, 0], [226, 8, 0], 8, 4.2, 3.4, 1.4, .08, 3], [[-3, 1, 6.8], [258, 3, .02], 6, 3.6, 1.7, .9, .15, 3], [[-4.4, 6, 7], [-100, 2, .04], 6, 3.8, .9, .9, .14, 8]],
   blade: (J) => [add(J.nh, J.wd, 4), add(J.nh, J.wd, 33)],
   draw(c, J, _p, S) {
     const { hip, up, mid, ch, cu, f, s, hf, hs } = J; legs(c, J, { r: [6, 4.8, 3.9], up: 6, low: 6, boot: [.6, 4], shoe: 4, foot: [3.3, 2.8] }); for (const e of ['f', 'n'] as const) c.cap(add(J[`${e}t`], [1.4, .4, 0]), add(J[`${e}t`], [2.6, 2.6, 0]), 1.9, 1.3, 8);
     trunk(c, J, [7, 7, 7.7, 8.6], 1, 1, .88); belt(c, J, 6, 4.8, 5.8, 4); c.cap(at(hip, up, 6, hf, 5.6, hs, -1.8), at(hip, up, 6, hf, 5.6, hs, 1.8), 3, 3, 10);
     c.cap(at(ch, cu, 8, f, 2, s, -5), at(mid, cu, -1, f, 7, s, 3.4), 2.1, 2.4, 6); c.cap(at(ch, cu, 8.4, f, 3.2, s, 5.6), at(mid, cu, -2, f, 7.2, s, -2), 3, 3.1, 4); c.cap(at(ch, cu, 7.8, f, 4.4, s, 4.2), at(mid, cu, 0, f, 7.8, s, -1), 1.2, 1.3, 8);
-    c.ell(at(hip, up, -5, hf, 9.4, hs, 5), 2.8, 2.8, 1.6, 10); c.ell(at(hip, up, -5, hf, 9.8, hs, 5.4), 1.1, 1.1, 1.6, 4); c.cap(at(hip, up, -8, hf, 9.6, hs, 5), at(hip, up, -15, hf, 11, hs, 5.4), .8, 1.7, 8);
     // sleeves: a hanging bag of cloth from the forearm, dark at the mouth
     const sleeve = (A: V, e: V, h: V) => { c.cap(A, e, 5.3, 5.8, 1); const w = mix(e, h, .76), n: V = [w[0] - cu[0] * 6 - f[0] * 3, w[1] - Math.max(5, Math.abs(cu[1]) * 9), w[2]], b = mix(e, h, .3); c.cap(e, w, 5.6, 5.4, 1); c.cap(b, n, 5.6, 6.6, 1); c.cap(w, n, 5.2, 6.4, 1); c.cap(mix(w, n, .02), mix(w, n, 1), 3.4, 6.8, 4, .9); c.cap(mix(e, h, .74), h, 3.4, 2.9, 6); c.ell(h, 3.3, 3.3, 3.3, 2); };
-    sleeve(J.fs, J.fe, J.fh); S.drawRing(c, 0); S.drawRing(c, 1);
+    sleeve(J.fs, J.fe, J.fh); S.drawRing(c, 0);
     c.cap(at(ch, cu, 8, s, -3), at(ch, cu, 8, f, 2.4, s, 3), 4, 4, 6); const [q, a] = skull(c, J, zhangheng, { jaw: [2, -5, 4.8, 3.9], nose: [5.8, .4, 6.7, -1.6, .8, 1], ear: [-2.4, -.6, 2.2] }); 
     c.ell(q(-3, 3.4, -.8), 7.7, 6.8, 7.8, 3, a + .1); c.cap(q(-2.2, 1, 6.8), q(-1.6, -2.4, 6.8), 1.3, .7, 3); c.ell(q(4.8, -7.8, 2), 2.2, 1.7, 2.4, 3, a);
     // the cap: a stiff front that leans back to a cross-bar, open at the sides, tied with red cords
