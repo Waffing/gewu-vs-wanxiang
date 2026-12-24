@@ -2,9 +2,30 @@
 
 原创的像素风 2D 格斗网页游戏：历史科学家用自己的学问当招式。共 12 名角色（格物院：牛顿、法拉第、伽利略、张衡、富兰克林、海什木；万象坊：安宁、墨子、达芬奇、阿基米德、洛芙莱斯、门捷列夫）、3 名援助（伏特、达尔文、哥白尼）、5 张场景（苹果园天文台、雷雨电学馆、墨家机关城、星空浑天台、文艺复兴工坊），可以闯关、生存、三人小队、对战电脑、双人同屏、练习和看电脑互打。
 
+![对战画面](docs/images/03-fight.jpg)
+
 ## 直接玩
 
-`npm run build` 会生成一个文件 `dist/index.html`，双击就能离线玩。
+- **在线试玩**：<https://waffing.github.io/gewu-vs-wanxiang/>，电脑和手机都能打开。仓库主人要先打开一次 GitHub Pages，步骤见[下面](#打开在线试玩)。
+- **离线玩**：`npm run build` 会生成一个文件 `dist/index.html`，双击就能玩。
+
+## 截图
+
+| | |
+|---|---|
+| ![标题](docs/images/01-title.jpg) 标题 | ![选人](docs/images/02-select.jpg) 选人 |
+| ![技能](docs/images/04-technique.jpg) 法拉第的 W+J | ![空中必杀](docs/images/05-air-special.jpg) 伽利略的空中 I |
+| ![大必杀](docs/images/06-great-special.jpg) 牛顿的 S+I | ![闯关](docs/images/08-stage-run.jpg) 闯关 |
+| ![生存](docs/images/09-survival.jpg) 生存模式 | ![出招表](docs/images/10-move-list.jpg) 出招表 |
+| ![练习场](docs/images/11-hit-boxes.jpg) 练习场的判定框 | ![手机](docs/images/12-phone.jpg) 手机触屏 |
+
+十二人的 S+I：
+
+![十二人的 S+I](docs/images/07-all-twelve.jpg)
+
+## 交给其他 AI 修改
+
+让它先读 [AGENTS.md](AGENTS.md) 和 [docs/AI交接说明.md](docs/AI交接说明.md)。里面有文件地图、数据格式、每类修改的步骤、加新角色的清单和平衡标准，开头还有一段可以直接复制给 AI 的话。
 
 ## 开发
 
@@ -28,6 +49,17 @@ npm run dev
 | `node tools/ladder.mjs 40 1` | 同水平电脑闯关，每关 40 局的通过率 |
 | `node tools/survive.mjs 40 1` | 电脑玩生存模式，每人 40 趟能撑过几位；加 `-i` 看每样东西值多少 |
 | `npm run art` | 重新生成全部像素图（需要 Python 3、numpy、Pillow） |
+| `node tools/shots.mjs` | 重拍 `docs/images` 里的截图（需要 Playwright，先打包） |
+
+## 打开在线试玩
+
+`.github/workflows/pages.yml` 会在每次合并到 `main` 后自动检查、打包并更新在线试玩。第一次要由仓库主人打开：
+
+1. 仓库页面 → Settings → Pages。
+2. Build and deployment 下面的 Source 选 **GitHub Actions**。
+3. 仓库页面 → Actions → “检查并更新在线试玩” → Run workflow，约两分钟后就能打开上面的网址。
+
+GitHub 免费账号只能给公开仓库开 Pages，私有仓库需要 GitHub Pro。不管仓库是否公开，在线试玩的网址任何人都能打开。
 
 ## 操作
 
@@ -61,7 +93,8 @@ npm run dev
 - `src/render/vfx.ts`、`domain.ts`、`moves.ts`：着色器大型特效、必杀领域背景、每招用哪些特效
 - `src/render/props.ts`、`src/data/combos/sets.ts`：十六种大道具的画法，以及每招用哪一件
 - `src/render`、`src/audio`、`src/input`、`src/ui`：画面、合成音效、键盘和触屏、界面
-- `art`：生成场景、特效、头像和动作数据的脚本。改了招式时间后，先运行 `node tools/moves.mjs`，再在 `art` 里运行 `python3 clips.py`；改了伤害后，运行 `node tools/damage.mjs -w` 更新出招表里的数字
-- `docs/计划.md`：完整计划和人物红线
+- `art`：生成场景、特效、头像和动作数据的脚本。改了招式时间后，先运行 `node tools/moves.mjs`，再运行 `python3 art/clips.py`，普攻、技能和必杀还要改 `art/anims*.py` 里的动作长度；改了伤害后，运行 `node tools/damage.mjs -w` 更新出招表里的数字
+- `docs/AI交接说明.md`：给其他 AI 或程序员的修改说明
+- `docs/计划.md`：完整计划、人物红线和每一轮改动的记录
 
 全部美术、音效和代码都在本仓库里制作，没有使用任何第三方游戏的素材。构建工具 Vite（MIT）和 TypeScript（Apache-2.0）只在开发时使用，不进入成品。

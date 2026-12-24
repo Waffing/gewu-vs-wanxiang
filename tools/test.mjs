@@ -17,7 +17,7 @@ const KEY = { j1: [J], sj: [D | J], wj: [U | J], u: [SK], wu: [U | SK], su: [D |
 for (const id of IDS) {
   const M = FIGHTERS[id].moves, A = clips[id];
   for (const [k, m] of Object.entries(M)) {
-    ok(A[k] && A[k].n === m.n, `${id}.${k}: 动画 ${A[k]?.n} 帧，招式 ${m.n} 帧`);
+    ok(A[k] && A[k].n === m.n, `${id}.${k}: 动画 ${A[k]?.n} 帧，招式 ${m.n} 帧；先运行 tools/moves.mjs 和 art/clips.py，仍不一致就在 art/anims*.py 里改这一招的长度`);
     for (const b of m.big ?? []) ok(BIG.has(b[1]), `${id}.${k}: 缺少大型特效 ${b[1]}`); for (const q of m.then ?? []) ok(M[q[1]], `${id}.${k}: 追加段 ${q[1]} 不存在`); if (m.ctr) ok(M[m.ctr[2]], `${id}.${k}: 反击招不存在`); if (m.crash) ok(PROJ[m.crash], `${id}.${k}: 缺少 ${m.crash}`); if (m.boom) ok(PROJ[m.boom[2]], `${id}.${k}: 缺少 ${m.boom[2]}`); if (m.boom2) ok(PROJ[m.boom2[2]], `${id}.${k}: 缺少 ${m.boom2[2]}`); for (const q of [...(m.deal ?? []), ...(m.cast ?? []), ...(m.swap ? [m.swap[1]] : [])]) ok(M[q], `${id}.${k}: 变化招 ${q} 不存在`);
     for (const h of m.hits ?? []) ok(h.t[1] < m.n && (m.grab || h.t[0] >= 5), `${id}.${k}: 判定时间不合理`); for (const s of m.spawn ?? []) ok(PROJ[s[1]], `${id}.${k}: 缺少 ${s[1]}`);
     for (const f of m.fx ?? []) ok(atlas.fx.anims[f[1]], `${id}.${k}: 缺少特效 ${f[1]}`);
