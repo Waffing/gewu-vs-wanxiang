@@ -54,7 +54,7 @@ export class Actor {
   private target(b: Body, o: Pose): string {
     const S = this.set, t = b.at + (this.stuck > 0 ? 1 - 1 / (1 + this.stuck * .16) : 0);
     if (b.st === 'run' && S.run) {
-      const f = S.run.at(this.phase * S.run.n, o), c = 2 * PI * this.phase, u = this.phase, v = (u + .5) % 1, base = S.idle.p[0][CH.hy]; for (const [k, q, i] of [[CH.nf, u, CH.np], [CH.ff, v, CH.fp]]) { o[k] = curve(FT, FX, q); o[k + 1] = max(0, curve(FT, FY, q)); o[i] = curve(FT, FP, q); }
+      const f = S.run.at(this.phase * S.run.n, o), c = 2 * PI * this.phase, u = this.phase, v = (u + .5) % 1, base = S.run.p[0][CH.hy] + 1; for (const [k, q, i] of [[CH.nf, u, CH.np], [CH.ff, v, CH.fp]]) { o[k] = curve(FT, FX, q); o[k + 1] = max(0, curve(FT, FY, q)); o[i] = curve(FT, FP, q); }
       o[CH.hy] = base - 1.5 + 2.8 * cos(2 * c - .84 * 2 * PI); o[CH.twist] = 15 * cos(c); o[CH.lean] += 2 * sin(2 * c); o[CH.w] += 5 * sin(2 * c + 1); o[CH.nh + 1] += 1.4 * cos(2 * c - 1); o[CH.vx] = o[CH.vy] = 0; return f;
     }
     if (b.st === 'air' && S.jump) { const f = b.vy > .6 ? S.jump.at(4 + cl((8.5 - b.vy) / 7.9, 0, 1) * 20, o) : S.fall.at(cl((.6 - b.vy) / 8.6, 0, 1) * 24, o); if (this.flip > 0) { const u = 1 - this.flip, e = u * u * (3 - 2 * u), k = sin(PI * u); o[CH.rot] = -360 * e; for (const [i, v] of [[CH.nf, 13], [CH.nf + 1, 24], [CH.ff, 3], [CH.ff + 1, 22], [CH.lean, 30], [CH.head, 16]]) o[i] += (v - o[i]) * k * .85; } o[CH.vx] = o[CH.vy] = 0; return f; }

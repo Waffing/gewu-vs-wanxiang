@@ -77,7 +77,7 @@ npm run dev
 npm run build
 ```
 
-`npm run build` 依次做类型检查、战斗测试和打包，约 15 秒。看到 `✓ 战斗测试 8069 项通过` 和 `dist/index.html` 就是好的。**每次改完都要跑它**，测试项数会随角色和招式增减。
+`npm run build` 依次做类型检查、战斗测试和打包，约 15 秒。看到 `✓ 战斗测试 8171 项通过` 和 `dist/index.html` 就是好的。**每次改完都要跑它**，测试项数会随角色和招式增减。
 
 | 命令 | 什么时候用 | 大约多久 |
 |---|---|---|
@@ -110,7 +110,8 @@ npm run build
 | 键位和触屏按键位置 | `src/input/input.ts` |
 | 菜单、选人、出招表、设置、结算 | `src/ui/app.ts`、`src/ui/style.css` |
 | 小人的外形（体型、衣服、头发、武器） | `src/render/body/chars1.ts`（牛顿、安宁、法拉第、墨子）、`chars2.ts`（伽利略、张衡、达芬奇、阿基米德）、`chars3.ts`（富兰克林、海什木、洛芙莱斯、门捷列夫）、`helpers.ts`（援助） |
-| 小人的身体零件、五官、上色 | `src/render/body/model.ts`、`face.ts`、`raster.ts` |
+| 小人的身体零件、五官、上色 | `src/render/body/model.ts`、`face.ts`（十种眼睛和各种表情的像素图）、`raster.ts`（四档明暗、衣褶、描边） |
+| 每个人的战斗架势（待机、出招起手和收招） | `art/stances.py`，改完运行 `python3 art/clips.py` |
 | 漫画头像（大招特写、选人大图、方框小头像） | `art/faces1.py` 到 `faces4.py` 每人一个函数，画笔在 `art/ink.py`，取景在 `art/portrait.py` |
 | 人物动作 | `art/anims*.py`，生成 `src/assets/clips.json` |
 | 场景怎么摆 | `src/render/stages.ts`，图块由 `art/stage*.py` 画 |
@@ -293,7 +294,7 @@ j1: { name: '普攻一段', key: 'J', n: 22, cat: 0,
 **人物和动作**
 
 5. `src/render/body/chars3.ts` 画小人：`size` 身高、`dim` 骨架宽窄、`face` 眼型和年龄、`rings` 衣摆、`strands` 飘动的头发，发束用 `tufts` 画尖。在 `chars.ts` 的 `MODELS` 登记。
-6. `art/anims_new3.py` 写手写动作，在 `art/anims.py` 的 `CHARS` 登记；`art/anims_combo.py` 写自动动作，在 `BODY` 登记。
+6. `art/stances.py` 写一套自己的战斗架势，剪影不能和别人像，测试会检查。`art/anims_new3.py` 写手写动作，在 `art/anims.py` 的 `CHARS` 登记；`art/anims_combo.py` 写自动动作，在 `BODY` 登记。
 7. `art/faces3.py` 写一个头像函数，在文件末尾的 `FACES` 登记。坐标原点在两眼之间，脸朝右；颜色直接用小人的调色板，所以第二套配色会自动生成。`python3 art/portrait.py 图.png <代号>` 看效果，`python3 art/build.py faces` 只重新生成头像。
 
 **画面**

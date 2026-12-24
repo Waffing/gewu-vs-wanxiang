@@ -228,6 +228,10 @@ for (const id of IDS) for (const seed of [1, 77, 123456789, 2147483646]) {
 // Every technique brings its own large thing, and nobody borrows a pose from another move.
 { const SETS = (await import('../src/data/combos/sets.ts')).SETS; for (const id of IDS) { ok(Object.keys(SETS[id]).length >= 7, `${id}: 大道具太少 ${Object.keys(SETS[id]).length}`); for (const k in SETS[id]) for (const b of SETS[id][k]) { ok(FIGHTERS[id].moves[k] && b[0] >= 2 && b[0] < FIGHTERS[id].moves[k].n, `${id}.${k}: 道具时间不合理`); ok(b[4] <= 190, `${id}.${k}: 道具过大 ${b[4]}`); } }
   const T = load('../../art/moves.json'); for (const id of IDS) for (const [k, m] of Object.entries(FIGHTERS[id].moves)) ok(T[id]?.[k]?.n === m.n && JSON.stringify(T[id][k].hits) === JSON.stringify((m.hits ?? []).map((h) => [h.t[0], h.t[1], h.every ?? 0])), `${id}.${k}: 动作时间表过期，先运行 tools/moves.mjs 再运行 art/clips.py`); }
+// Nobody stands like anybody else: the resting poses differ clearly in the hands, the weapon or the legs, and every attack starts and ends in its owner's stance.
+{ const P = Object.fromEntries(IDS.map((id) => [id, clips[id].idle.k[0][1]])), gap = (a, b) => Math.hypot(...['nh', 'fh', 'nf', 'ff'].flatMap((k) => a[k].map((v, i) => (v ?? 0) - (b[k][i] ?? 0))), (a.hy - b.hy) * 1.5, Math.sin((a.w - b.w) * Math.PI / 360) * 40);
+  IDS.forEach((a, i) => IDS.slice(i + 1).forEach((b) => { const d = gap(P[a], P[b]); ok(d > 16, `${a} 和 ${b} 的站姿太像 ${d.toFixed(1)}`); }));
+  for (const id of IDS) for (const k of ['j1', 'u', 'i']) { const c = clips[id][k].k, last = c.reduce((o, x) => ({ ...o, ...x[1] }), {}); ok(c[0][1].hy === P[id].hy && last.hy === P[id].hy, `${id}.${k}: 没有从自己的架势起手并收回`); } }
 // Everybody can be drawn: each fighter in every move and state, each aid at rest, in both sets of colours, and never blank.
 { const { Actor } = await import('../src/render/body/actor.ts'), { MODELS } = await import('../src/render/body/chars.ts');
   for (const id of Object.keys(MODELS)) for (const alt of [false, true]) { const F = FIGHTERS[id], a = new Actor(id, alt);

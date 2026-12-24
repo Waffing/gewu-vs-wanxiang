@@ -37,9 +37,9 @@ export const arm = (c: Pen, a: V, e: V, h: V, r: [number, number, number], up: n
 /** Points on the head: x towards the face, y up, z towards the viewer; and the angle the head is turned to. */
 export const headOf = (J: Joints): [Q, number] => { const a = (J.rot - J.ha) * D; return [(x, y, z = 0) => add(J.hd, rot2(x, y, z, a)), a]; };
 /** The bare head. Everything drawn after it, up to the hair that hangs, belongs to the head and shares its scale. */
-export const skull = (c: Pen, J: Joints, M: Model, o: { jaw?: [number, number, number, number]; nose?: [number, number, number, number, number, number]; ear?: [number, number, number]; neck?: number; m?: number } = {}): [Q, number] => {
+export const skull = (c: Pen, J: Joints, M: Model, o: { jaw?: [number, number, number, number]; ear?: [number, number, number]; neck?: number; m?: number } = {}): [Q, number] => {
   const [q, a] = headOf(J), { w, h } = M.face, nk = o.neck ?? 3.2; c.cap(at(J.ch, J.cu, 3), J.hd, nk, nk, 2); c.grp(J.hd, M.hk); c.ell(J.hd, w, h, w, o.m ?? 2, a); if (o.jaw) c.ell(q(o.jaw[0], o.jaw[1], 1.4), o.jaw[2], o.jaw[3], o.jaw[2] + .4, 2, a);
-  if (o.nose) { const [x0, y0, x1, y1, r0, r1] = o.nose; c.cap(q(x0, y0, 5), q(x1, y1, 5.4), r0 * .9, r1 * .8, 2); } if (o.ear) c.ell(q(o.ear[0], o.ear[1], 6.6), o.ear[2] * .62, o.ear[2], 1.3, 2, a); return [q, a];
+  if (o.ear) c.ell(q(o.ear[0], o.ear[1], 6.6), o.ear[2] * .62, o.ear[2], 1.3, 2, a); return [q, a];
 };
 /** Pointed tufts of hair: from, to, thickness at the root. */
 export const tufts = (c: Pen, q: Q, m: number, L: number[][]) => { for (const [x, y, z, u, v, w, r] of L) { const p = q(x, y, z), e = q(u, v, w), h = mix(p, e, .55); c.cap(p, h, r, r * .72, m); c.cap(h, e, r * .72, .3, m); } };

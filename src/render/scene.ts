@@ -212,7 +212,7 @@ export class Scene {
   /** Where the cards on the select screen begin, as a share of the height: heads and chests have to show above them. */
   room = .45;
   pickZ() { return this.low ? 1.5 : cl((this.room * 270 - 4) / 58, .9, 1.3); }
-  private high() { const z = this.pickZ(); return (50 * (1 - (z - 1) * .35) - Math.max(102, (1 - this.room) * 270 - 48 * z)) / z; }
+  private high() { const z = this.pickZ(); return (50 * (1 - (z - 1) * .35) - Math.max(102, (1 - this.room) * 270 - 39 * z)) / z; }
   /** The winner stands lower and closer than the pair on the select screen. */
   low = false;
 
